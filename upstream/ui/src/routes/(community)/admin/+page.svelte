@@ -1,23 +1,27 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
-	import { api, formatDate, type AdminReport, type AdminUser, type FactoryMeta, type Permission, type Role, type SettingKey, type SiteSettings, type AdminSession } from "$lib/community/api";
+	import { api, formatDate, type AdminReport, type AdminUser, type FactoryMeta, type Permission, type Role, type SettingKey, type SiteSettings, type AdminSession, type Challenge, type ChallengeInput } from "$lib/community/api";
+	import WeeklyBars from "$lib/community/WeeklyBars.svelte";
+	import { phaseLabel } from "$lib/community/challenges";
 	import { session } from "$lib/community/session.svelte";
 	import { onMount } from "svelte";
 	import { t, tn } from "$lib/community/i18n.svelte";
 
-	type Tab = "overview" | "factories" | "reports" | "users" | "sessions" | "roles" | "settings";
+	type Tab = "overview" | "stats" | "factories" | "reports" | "users" | "sessions" | "challenges" | "roles" | "settings";
 
 	// each tab needs one of these permissions
 	const tabPerms: Record<Tab, Permission[]> = {
 		overview: ["log.view"],
+		stats: ["log.view"],
 		factories: ["factories.remove", "factories.delete", "factories.view_private"],
 		reports: ["reports.manage", "comments.manage"],
 		users: ["users.view", "users.ban", "roles.manage"],
 		sessions: ["sessions.manage"],
+		challenges: ["challenges.manage"],
 		roles: ["roles.manage"],
 		settings: ["settings.manage"],
 	};
-	const tabLabels = $derived<Record<Tab, string>>({ overview: t("Übersicht"), factories: t("Factories"), reports: t("Meldungen"), users: t("Nutzer"), sessions: t("Sitzungen"), roles: t("Rollen & Rechte"), settings: t("Einstellungen") });
+	const tabLabels = $derived<Record<Tab, string>>({ overview: t("Übersicht"), stats: t("Statistik"), challenges: t("Challenges"), factories: t("Factories"), reports: t("Meldungen"), users: t("Nutzer"), sessions: t("Sitzungen"), roles: t("Rollen & Rechte"), settings: t("Einstellungen") });
 	const allowedTabs = $derived((Object.keys(tabPerms) as Tab[]).filter((t) => tabPerms[t].some((p) => session.can(p))));
 	let tab: Tab = $state("overview");
 	let error = $state("");
@@ -66,6 +70,64 @@
 		},
 	]);
 
+	// ------------------------------------------------------------------ statistics (weekly, last 12 weeks)
+	let stats12: { week_starts: number[]; series: Record<string, number[] | null> } | null = $state(null);
+	let statsTable = $state(false);
+	const statLabels = $derived<[string, string][]>([
+		["users", t("Neue Nutzer")],
+		["factories", t("Gespeicherte Factories")],
+		["shared", t("Öffentlich geteilt")],
+		["comments", t("Kommentare")],
+		["ratings", t("Bewertungen")],
+		["sessions", t("Gemeinsame Sitzungen")],
+	]);
+	const loadStats = () => guarded(async () => {
+		stats12 = await api.admin.stats();
+	});
+
+	// ------------------------------------------------------------------ challenges
+	let challengeList: Challenge[] = $state([]);
+	let challengeDraft: (ChallengeInput & { id: number | null; startsLocal: string; submitLocal: string; voteLocal: string }) | null = $state(null);
+	const toLocal = (ts: number) => {
+		const d = new Date(ts * 1000);
+		d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+		return d.toISOString().slice(0, 16);
+	};
+	const fromLocal = (v: string) => Math.floor(new Date(v).getTime() / 1000);
+	const loadChallenges = () => guarded(async () => {
+		challengeList = (await api.challenges()).challenges;
+	});
+	function newChallenge() {
+		const now = Math.floor(Date.now() / 1000);
+		challengeDraft = { id: null, title: "", description: "", starts_at: now, submit_until: now + 7 * 86400, vote_until: now + 10 * 86400,
+			startsLocal: toLocal(now), submitLocal: toLocal(now + 7 * 86400), voteLocal: toLocal(now + 10 * 86400) };
+	}
+	function editChallenge(c: Challenge) {
+		challengeDraft = { id: c.id, title: c.title, description: c.description, starts_at: c.starts_at, submit_until: c.submit_until, vote_until: c.vote_until,
+			startsLocal: toLocal(c.starts_at), submitLocal: toLocal(c.submit_until), voteLocal: toLocal(c.vote_until) };
+	}
+	const saveChallenge = () => guarded(async () => {
+		if (!challengeDraft) return;
+		const input: ChallengeInput = { title: challengeDraft.title.trim(), description: challengeDraft.description,
+			starts_at: fromLocal(challengeDraft.startsLocal), submit_until: fromLocal(challengeDraft.submitLocal), vote_until: fromLocal(challengeDraft.voteLocal) };
+		if (challengeDraft.id === null) await api.admin.createChallenge(input);
+		else await api.admin.updateChallenge(challengeDraft.id, input);
+		notice = t("Challenge gespeichert.");
+		challengeDraft = null;
+		challengeList = (await api.challenges()).challenges;
+	});
+	const deleteChallenge = (c: Challenge) => guarded(async () => {
+		if (!confirm(t("Challenge „{title}“ mit allen Einreichungen und Stimmen löschen?", { title: c.title }))) return;
+		await api.admin.deleteChallenge(c.id);
+		challengeList = (await api.challenges()).challenges;
+	});
+	const closeChallenge = (c: Challenge) => guarded(async () => {
+		if (!confirm(t("Challenge „{title}“ entscheiden? Die Einreichung mit den meisten Stimmen gewinnt und wird empfohlen.", { title: c.title }))) return;
+		const res = await api.admin.closeChallenge(c.id);
+		notice = res.challenge.winner ? t("Gewinner: „{title}“ von {author}", { title: res.challenge.winner.title, author: res.challenge.winner.author }) : t("Entschieden – es gab keine Einreichungen.");
+		challengeList = (await api.challenges()).challenges;
+	});
+
 	let sessions: AdminSession[] | null = $state(null);
 	let sessionLimits = $state({ max_clients: 0, max_rooms: 0 });
 
@@ -96,7 +158,9 @@
 			goto("/anmelden?next=%2Fadmin", { replaceState: true });
 			return;
 		}
-		if (allowedTabs.length > 0) open(allowedTabs[0]);
+		const wanted = new URLSearchParams(location.search).get("tab") as Tab | null;
+		if (wanted && allowedTabs.includes(wanted)) open(wanted);
+		else if (allowedTabs.length > 0) open(allowedTabs[0]);
 	});
 
 	async function guarded(action: () => Promise<void>) {
@@ -212,6 +276,8 @@
 		if (next === "roles") loadRoles();
 		if (next === "settings") loadSettings();
 		if (next === "sessions") loadSessions();
+		if (next === "stats") loadStats();
+		if (next === "challenges") loadChallenges();
 	}
 
 	function reload() {
@@ -275,6 +341,10 @@
 		"comment.remove": t("Kommentar entfernt"),
 		"session.close": t("Sitzung beendet"),
 		"factory.feature": t("Factory empfohlen"),
+		"challenge.create": t("Challenge angelegt"),
+		"challenge.update": t("Challenge geändert"),
+		"challenge.delete": t("Challenge gelöscht"),
+		"challenge.close": t("Challenge entschieden"),
 		"factory.unfeature": t("Empfehlung entfernt"),
 	});
 </script>
@@ -559,6 +629,85 @@
 		</form>
 	{/if}
 
+	{#if tab === "stats" && stats12}
+		{@const s = stats12}
+		<div class="stats-head">
+			<p class="c-muted">{t("Pro Woche, letzte 12 Wochen (Wochenbeginn Montag). Zahl rechts oben: Summe.")}</p>
+			<button class="c-btn small" onclick={() => (statsTable = !statsTable)}>{statsTable ? t("Diagramme") : t("Als Tabelle")}</button>
+		</div>
+		{#if statsTable}
+			<div class="table-wrap">
+				<table>
+					<thead><tr><th>{t("Woche ab")}</th>{#each statLabels as [, label] (label)}<th>{label}</th>{/each}</tr></thead>
+					<tbody>
+						{#each s.week_starts as ws, i (ws)}
+							<tr><td>{formatDate(ws)}</td>{#each statLabels as [key] (key)}<td>{s.series[key]?.[i] ?? "–"}</td>{/each}</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{:else}
+			<div class="charts">
+				{#each statLabels as [key, label] (key)}
+					{#if s.series[key]}
+						<div class="c-card"><WeeklyBars title={label} values={s.series[key] ?? []} weekStarts={s.week_starts} /></div>
+					{:else}
+						<div class="c-card c-muted">{label}: {t("Server für gemeinsame Sitzungen nicht erreichbar.")}</div>
+					{/if}
+				{/each}
+			</div>
+		{/if}
+	{/if}
+
+	{#if tab === "challenges"}
+		<div class="c-row" style="margin-bottom: 12px;">
+			<button class="c-btn primary" onclick={newChallenge}>+ {t("Neue Challenge")}</button>
+			<a class="c-btn" href="/challenges">{t("Öffentliche Seite")}</a>
+		</div>
+		<div class="table-wrap">
+			<table>
+				<thead><tr><th>{t("Titel")}</th><th>{t("Status")}</th><th>{t("Zeitraum")}</th><th>{t("Einreichungen")}</th><th></th></tr></thead>
+				<tbody>
+					{#each challengeList as c (c.id)}
+						<tr>
+							<td><a href={`/challenges/${c.id}`}>{c.title}</a>{#if c.winner}<div class="c-hint">🏆 {c.winner.title}</div>{/if}</td>
+							<td>{phaseLabel(c.phase)}</td>
+							<td>{formatDate(c.starts_at)} – {formatDate(c.vote_until)}</td>
+							<td>{c.entries}</td>
+							<td class="row-actions">
+								{#if c.phase === "ended"}<button class="c-btn small primary" disabled={busy} onclick={() => closeChallenge(c)}>{t("Entscheiden")}</button>{/if}
+								{#if c.phase !== "closed"}<button class="c-btn small" onclick={() => editChallenge(c)}>{t("Bearbeiten")}</button>{/if}
+								<button class="c-btn small danger" disabled={busy} onclick={() => deleteChallenge(c)}>{t("Löschen")}</button>
+							</td>
+						</tr>
+					{:else}
+						<tr><td colspan="5" class="c-muted">{t("Noch keine Challenges.")}</td></tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{/if}
+
+	{#if challengeDraft}
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div class="c-modal-backdrop" onmousedown={(e) => e.target === e.currentTarget && (challengeDraft = null)}>
+			<form class="c-modal" onsubmit={(e) => { e.preventDefault(); saveChallenge(); }}>
+				<h2>{challengeDraft.id === null ? t("Neue Challenge") : t("Challenge bearbeiten")}</h2>
+				{#if error}<div class="c-error">{error}</div>{/if}
+				<label class="c-field"><span>{t("Titel")}</span><input type="text" required maxlength="120" bind:value={challengeDraft.title} placeholder={t("z. B. Kompakteste Fabrik für 10 Schwere Modulrahmen/min")} /></label>
+				<label class="c-field"><span>{t("Aufgabe und Regeln")}</span><textarea maxlength="5000" bind:value={challengeDraft.description}></textarea></label>
+				<label class="c-field"><span>{t("Start")}</span><input type="datetime-local" required bind:value={challengeDraft.startsLocal} /></label>
+				<label class="c-field"><span>{t("Einreichen bis")}</span><input type="datetime-local" required bind:value={challengeDraft.submitLocal} /></label>
+				<label class="c-field"><span>{t("Abstimmen bis")}</span><input type="datetime-local" required bind:value={challengeDraft.voteLocal} /></label>
+				<p class="c-hint">{t("Danach entscheidest du hier mit „Entscheiden“: Die Einreichung mit den meisten Stimmen gewinnt und wird automatisch empfohlen.")}</p>
+				<div class="c-actions">
+					<button type="button" class="c-btn" onclick={() => (challengeDraft = null)}>{t("Abbrechen")}</button>
+					<button type="submit" class="c-btn primary" disabled={busy}>{t("Speichern")}</button>
+				</div>
+			</form>
+		</div>
+	{/if}
+
 	{#if tab === "sessions"}
 		<p class="c-muted" style="margin-bottom: 12px;">
 			{t("Aktive gemeinsame Sitzungen auf dem Server ({n} von höchstens {max}). Raum-IDs werden nicht angezeigt – sie sind die Einladung.", { n: sessions?.length ?? 0, max: sessionLimits.max_rooms })}
@@ -625,6 +774,18 @@
 		h2 {
 			margin: 0 0 14px;
 		}
+	}
+	.stats-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 10px;
+		margin-bottom: 12px;
+	}
+	.charts {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+		gap: 14px;
 	}
 	.reported-comment {
 		margin-top: 6px;

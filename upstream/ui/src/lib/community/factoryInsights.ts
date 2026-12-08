@@ -67,6 +67,7 @@ export function extractProducts(appJson: Json, max = 20): ProductRef[] {
 export function computeStats(appJson: Json): FactoryStats {
 	let powerUse = 0;
 	let powerProd = 0;
+	const alts = new Set<string>();
 	const rates = new Map<string, number>();
 	const add = (itemClass: string, rate: number) => {
 		if (rate > 0) rates.set(itemClass, (rates.get(itemClass) ?? 0) + rate);
@@ -81,6 +82,7 @@ export function computeStats(appJson: Json): FactoryStats {
 			if (d?.type === "recipe") {
 				const recipe = satisfactoryDatabase.recipes[d.recipeClassName];
 				if (!recipe) continue;
+				if (recipe.className.startsWith("Recipe_Alternate_")) alts.add(recipe.className);
 				const building = satisfactoryDatabase.buildings[recipe.producedIn];
 				powerUse += recipe.customPowerConsumption ? recipe.customPowerConsumption.max * m : (building?.powerConsumption ?? 0) * m;
 				for (const joint of p.resourceJoints ?? []) {
@@ -109,7 +111,7 @@ export function computeStats(appJson: Json): FactoryStats {
 		.map(([c, r]) => ({ ...(partRef(c) ?? { c, n: c, i: "" }), r: Math.round(r * 100) / 100 }))
 		.sort((a, b) => b.r - a.r)
 		.slice(0, 40);
-	return { v: 1, power_use: Math.round(powerUse * 10) / 10, power_prod: Math.round(powerProd * 10) / 10, resources };
+	return { v: 2, power_use: Math.round(powerUse * 10) / 10, power_prod: Math.round(powerProd * 10) / 10, resources, alts: [...alts].sort() };
 }
 
 /** Short summary of a save for comparing two versions. */

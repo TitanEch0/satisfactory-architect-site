@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/bootstrap.php';
 require __DIR__ . '/social.php';
 require __DIR__ . '/extras.php';
+require __DIR__ . '/more.php';
 
 /* ================================================================== factories */
 
@@ -544,6 +545,10 @@ function h_login(): never
     if (password_needs_rehash($u['password_hash'], PASSWORD_DEFAULT)) {
         q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $u['id']]);
     }
+    if (!empty($u['totp_enabled_at'])) {
+        // two-factor login: a short-lived ticket for the second step (/auth/2fa)
+        json_out(['two_factor' => true, 'ticket' => create_token((int) $u['id'], '2fa', 300)]);
+    }
     start_session((int) $u['id']);
     json_out(['user' => user_self($u)]);
 }
@@ -630,6 +635,9 @@ function h_reset(): never
     q('UPDATE users SET password_hash = ?, email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?',
         [password_hash($password, PASSWORD_DEFAULT), time(), $uid]);
     q('DELETE FROM sessions WHERE user_id = ?', [$uid]);
+    if (!empty(row('SELECT totp_enabled_at FROM users WHERE id = ?', [$uid])['totp_enabled_at'])) {
+        json_out(['ok' => true, 'login_required' => true]);   // two-factor: log in normally with the new password
+    }
     start_session($uid);
     json_out(['ok' => true]);
 }
@@ -1075,6 +1083,11 @@ function h_shared(): never
     if ($item !== '' && preg_match('/^[A-Za-z0-9_]{1,80}$/', $item)) {
         $where[] = 'EXISTS (SELECT 1 FROM factory_products fp WHERE fp.factory_id = f.id AND fp.item_class = ?)';
         $params[] = $item;
+    }
+    if (($_GET['buildable'] ?? '') === '1' && $viewer !== null) {
+        [$cond, $param] = buildable_condition($viewer);
+        $where[] = $cond;
+        $params[] = $param;
     }
     $resource = (string) ($_GET['resource'] ?? '');
     if ($resource !== '' && preg_match('/^[A-Za-z0-9_]{1,80}$/', $resource)) {
@@ -1560,6 +1573,23 @@ function dispatch(): never
         ['GET', '/account/following', 'h_my_following'],
         ['GET', '/feed', 'h_feed'],
         ['GET', '/notifications', 'h_notifications'],
+        ['PUT', '/account/alt-recipes', 'h_account_alt_recipes'],
+        ['PUT', '/account/notify-prefs', 'h_account_notify_prefs'],
+        ['POST', '/account/2fa/setup', 'h_2fa_setup'],
+        ['POST', '/account/2fa/enable', 'h_2fa_enable'],
+        ['POST', '/account/2fa/disable', 'h_2fa_disable'],
+        ['POST', '/auth/2fa', 'h_2fa_login'],
+        ['GET', '/factories/([A-Za-z0-9]{10})/similar', 'h_similar'],
+        ['GET', '/challenges', 'h_challenges'],
+        ['GET', '/challenges/(\d+)', 'h_challenge_get'],
+        ['POST', '/challenges/(\d+)/entry', 'h_challenge_enter'],
+        ['DELETE', '/challenges/(\d+)/entry', 'h_challenge_withdraw'],
+        ['PUT', '/challenges/(\d+)/vote', 'h_challenge_vote'],
+        ['POST', '/admin/challenges', 'h_admin_challenge_create'],
+        ['PUT', '/admin/challenges/(\d+)', 'h_admin_challenge_update'],
+        ['DELETE', '/admin/challenges/(\d+)', 'h_admin_challenge_delete'],
+        ['POST', '/admin/challenges/(\d+)/close', 'h_admin_challenge_close'],
+        ['GET', '/admin/stats', 'h_admin_stats'],
         ['POST', '/notifications/read', 'h_notifications_read'],
         ['GET', '/account/contacts', 'h_my_contacts'],
         ['POST', '/collab/invite', 'h_collab_invite'],

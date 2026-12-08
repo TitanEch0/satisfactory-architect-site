@@ -13,6 +13,7 @@
 	import FactoryCard from "$lib/community/FactoryCard.svelte";
 	import ResourceBalance from "$lib/community/ResourceBalance.svelte";
 	import CollectionPicker from "$lib/community/CollectionPicker.svelte";
+	import { altRecipe } from "$lib/community/altRecipes";
 
 	const id = $derived(page.params.id ?? "");
 
@@ -30,6 +31,21 @@
 	let ratings: { user_id: number; username: string; stars: number; updated_at: number }[] | null = $state(null);
 	let showRevisions = $state(false);
 	let bookmarkBusy = $state(false);
+
+	// alternate recipes used, and which of them the viewer has not unlocked
+	const alts = $derived.by(() => {
+		const f = factory as FactoryMeta | null;
+		const mine = new Set(session.user?.alt_recipes ?? []);
+		return (f?.stats?.alts ?? []).map((c) => ({ c, recipe: altRecipe(c), have: mine.has(c) }));
+	});
+	const missingAlts = $derived(session.user ? alts.filter((a) => !a.have).length : 0);
+
+	let similar: FactoryMeta[] = $state([]);
+	$effect(() => {
+		const fid = id;
+		similar = [];
+		api.similar(fid).then((r) => (similar = r.factories)).catch(() => {});
+	});
 
 	const canBookmark = $derived.by(() => {
 		const f = factory as FactoryMeta | null;
@@ -117,7 +133,7 @@
 	let backfilling = false;
 	async function backfillExtras() {
 		const f = factory as FactoryMeta | null;
-		if (!f || !f.is_owner || (f.thumb_url && f.stats) || backfilling) return;
+		if (!f || !f.is_owner || (f.thumb_url && f.stats && f.stats.v >= 2) || backfilling) return;
 		backfilling = true;
 		try {
 			const [{ factoryExtras }, data] = await Promise.all([import("$lib/community/factoryInsights"), api.getFactoryData(f.id)]);
@@ -356,6 +372,18 @@
 					<p class="c-muted">{t("Keine Beschreibung.")}</p>
 				{/if}
 
+				{#if similar.length > 0}
+					<section class="derivatives">
+						<h2>{t("Ähnliche Factories")}</h2>
+						<p class="c-hint">{t("Mit gleichen Produkten, Tags oder Rohstoffen.")}</p>
+						<div class="c-grid">
+							{#each similar as d (d.id)}
+								<FactoryCard factory={d} />
+							{/each}
+						</div>
+					</section>
+				{/if}
+
 				{#if factory.derivatives && factory.derivatives.length > 0}
 					<section class="derivatives">
 						<h2>{t("Weiterentwicklungen")} <span class="c-muted">({factory.derivatives.length})</span></h2>
@@ -408,6 +436,31 @@
 					<div class="c-card">
 						<h2>{t("Strom & Rohstoffe")}</h2>
 						<ResourceBalance stats={factory.stats} />
+					</div>
+				{/if}
+
+				{#if factory.stats && factory.stats.v >= 2}
+					<div class="c-card">
+						<h2>{t("Alternativrezepte")} ({alts.length})</h2>
+						{#if alts.length === 0}
+							<p class="c-muted">{t("Nur Standardrezepte.")}</p>
+						{:else}
+							{#if session.user && !factory.is_owner}
+								<p class={missingAlts > 0 ? "c-error" : "c-success"} style="margin-bottom: 8px;">
+									{missingAlts > 0 ? t("Dir fehlen {n} davon.", { n: missingAlts }) : t("Du hast alle freigeschaltet ✓")}
+									<a href="/konto?tab=recipes">{t("Meine Alternativrezepte")}</a>
+								</p>
+							{/if}
+							<ul class="alts">
+								{#each alts as a (a.c)}
+									<li class:missing={session.user && !factory.is_owner && !a.have}>
+										{#if a.recipe?.icon}<img src={a.recipe.icon} alt="" loading="lazy" />{/if}
+										<span>{a.recipe?.name ?? a.c}</span>
+										{#if session.user && !factory.is_owner}<span class="mark">{a.have ? "✓" : "✗"}</span>{/if}
+									</li>
+								{/each}
+							</ul>
+						{/if}
 					</div>
 				{/if}
 
@@ -657,6 +710,30 @@
 	}
 	.report {
 		text-align: right;
+	}
+	.alts {
+		list-style: none;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		li {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 0.92em;
+			span:nth-child(2) {
+				flex: 1;
+			}
+			&.missing {
+				color: var(--danger-color);
+			}
+		}
+		img {
+			width: 24px;
+			height: 24px;
+			object-fit: contain;
+		}
 	}
 	.featured-banner {
 		display: inline-block;

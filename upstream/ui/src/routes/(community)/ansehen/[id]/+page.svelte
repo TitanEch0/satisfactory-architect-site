@@ -140,6 +140,49 @@
 		if (wrap) zoomAt(factor, wrap.clientWidth / 2, wrap.clientHeight / 2);
 	}
 
+	// ------------------------------------------------------------------ export the page as a PNG
+	let exporting = $state(false);
+	async function exportPng() {
+		if (!insights || !current || !factory) return;
+		const b = insights.pageBounds(current);
+		if (!b) return;
+		exporting = true;
+		try {
+			const pad = 60;
+			const footer = 90;
+			const w = b.maxX - b.minX;
+			const h = b.maxY - b.minY;
+			const scale = Math.min(2, 4000 / Math.max(w, 1), 4000 / Math.max(h, 1));
+			const out = document.createElement("canvas");
+			out.width = Math.round(w * scale + pad * 2);
+			out.height = Math.round(h * scale + pad * 2 + footer);
+			const ctx = out.getContext("2d")!;
+			ctx.fillStyle = "#0f0f0f";
+			ctx.fillRect(0, 0, out.width, out.height);
+			await insights.drawPage(ctx, current, { scale, offX: pad - b.minX * scale, offY: pad - b.minY * scale }, { labels: true });
+			ctx.fillStyle = "#d86931";
+			ctx.fillRect(0, out.height - 6, out.width, 6);
+			ctx.textBaseline = "middle";
+			ctx.fillStyle = "#f0f0f0";
+			ctx.font = '700 34px "Funnel Sans", sans-serif';
+			const pageName = current.name && current.name !== factory.title ? ` – ${current.name}` : "";
+			ctx.fillText(factory.title + pageName, pad, out.height - footer / 2);
+			ctx.font = '500 22px "Funnel Sans", sans-serif';
+			ctx.fillStyle = "#999999";
+			const site = "satisfactory.example.com" + (factory.author ? ` · ${factory.author}` : "");
+			ctx.fillText(site, out.width - pad - ctx.measureText(site).width, out.height - footer / 2);
+			const blob: Blob | null = await new Promise((r) => out.toBlob(r, "image/png"));
+			if (!blob) return;
+			const a = document.createElement("a");
+			a.href = URL.createObjectURL(blob);
+			a.download = `${(factory.title + pageName).replace(/[^\p{L}\p{N} _-]+/gu, "").replace(/\s+/g, " ").trim() || "factory"}.png`;
+			a.click();
+			setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+		} finally {
+			exporting = false;
+		}
+	}
+
 	function onResize() {
 		requestDraw();
 	}
@@ -165,6 +208,7 @@
 			<div class="c-muted">{factory.author ? t("von {author}", { author: factory.author }) + " · " : ""}{t("Nur-Lesen-Ansicht – ziehen zum Verschieben, Mausrad zum Zoomen.")}</div>
 		</div>
 		<div class="c-row">
+			<button class="c-btn" disabled={exporting} onclick={exportPng} title={t("Die ganze Seite in hoher Auflösung als PNG speichern")}>🖼 {exporting ? t("Lade…") : t("Als Bild speichern")}</button>
 			<a class="c-btn primary" href={`/?open=${factory.id}`} data-sveltekit-reload>{t("Im Editor öffnen")}</a>
 		</div>
 	</div>

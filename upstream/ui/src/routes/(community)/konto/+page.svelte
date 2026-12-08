@@ -9,15 +9,18 @@
 	import FollowButton from "$lib/community/FollowButton.svelte";
 	import { page } from "$app/state";
 	import CollectionCard from "$lib/community/CollectionCard.svelte";
+	import AltRecipePicker from "$lib/community/AltRecipePicker.svelte";
+	import TwoFactorSettings from "$lib/community/TwoFactorSettings.svelte";
+	import NotifySettings from "$lib/community/NotifySettings.svelte";
 	import type { Collection } from "$lib/community/api";
 
 	let factories: FactoryMeta[] = $state([]);
 	let loading = $state(true);
 	let error = $state("");
 	let notice = $state("");
-	type Tab = "factories" | "collections" | "bookmarks" | "following" | "settings";
+	type Tab = "factories" | "collections" | "bookmarks" | "following" | "recipes" | "settings";
 	const tabFromUrl = page.url.searchParams.get("tab");
-	let tab: Tab = $state((["factories", "collections", "bookmarks", "following", "settings"] as const).find((x) => x === tabFromUrl) ?? "factories");
+	let tab: Tab = $state((["factories", "collections", "bookmarks", "following", "recipes", "settings"] as const).find((x) => x === tabFromUrl) ?? "factories");
 	let bookmarks: FactoryMeta[] | null = $state(null);
 	let followingUsers: { username: string; since: number; public_factories: number; followed: boolean }[] | null = $state(null);
 	let versionsFor: FactoryMeta | null = $state(null);
@@ -228,6 +231,7 @@
 		<button class:active={tab === "collections"} onclick={() => openTab("collections")}>📚 {t("Sammlungen")}{collections ? ` (${collections.length})` : ""}</button>
 		<button class:active={tab === "bookmarks"} onclick={() => openTab("bookmarks")}>🔖 {t("Gemerkt")}{bookmarks ? ` (${bookmarks.length})` : ""}</button>
 		<button class:active={tab === "following"} onclick={() => openTab("following")}>{t("Folge ich")}{followingUsers ? ` (${followingUsers.filter((u) => u.followed).length})` : ""}</button>
+		<button class:active={tab === "recipes"} onclick={() => openTab("recipes")}>{t("Alternativrezepte")} ({user.alt_recipes?.length ?? 0})</button>
 		<button class:active={tab === "settings"} onclick={() => openTab("settings")}>{t("Einstellungen")}</button>
 	</div>
 
@@ -302,6 +306,8 @@
 				{/each}
 			</div>
 		{/if}
+	{:else if tab === "recipes"}
+		<AltRecipePicker />
 	{:else if tab === "following"}
 		{#if followingUsers === null}
 			<p class="c-muted">{t("Lade…")}</p>
@@ -387,7 +393,13 @@
 				</label>
 				<span class="c-hint">{t("Höchstens eine E-Mail pro Woche und nur, wenn es Neues gibt.")}</span>
 				<div class="c-actions"><button class="c-btn primary" disabled={busy || digest === (user.digest_weekly ?? false)}>{t("Speichern")}</button></div>
+				<details class="notify-details">
+					<summary>{t("Einzeln einstellen")}</summary>
+					<NotifySettings />
+				</details>
 			</form>
+
+			<TwoFactorSettings />
 
 			<div class="c-card">
 				<h2>{t("Meine Daten")}</h2>
@@ -477,6 +489,13 @@
 		max-width: 560px;
 		input {
 			flex: 1;
+		}
+	}
+	.notify-details {
+		margin-top: 10px;
+		summary {
+			cursor: pointer;
+			font-weight: 600;
 		}
 	}
 	.following {

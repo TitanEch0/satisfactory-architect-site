@@ -16,6 +16,11 @@ export interface User {
 	/** 0 = off */
 	autosave_seconds?: number;
 	digest_weekly?: boolean;
+	/** alternate recipes unlocked in the game */
+	alt_recipes?: string[];
+	/** per notification type: shown under 🔔 / in the weekly e-mail (missing = both on) */
+	notify_prefs?: Partial<Record<NotificationType, { bell: boolean; mail: boolean }>>;
+	two_factor?: boolean;
 }
 
 export type Permission =
@@ -31,7 +36,8 @@ export type Permission =
 	| "settings.manage"
 	| "comments.manage"
 	| "sessions.manage"
-	| "factories.feature";
+	| "factories.feature"
+	| "challenges.manage";
 
 /** editable site settings (admin panel → Einstellungen) */
 export type SettingKey = "collab_max_clients" | "collab_max_rooms" | "collab_max_rooms_per_user" | "revisions_keep" | "game_versions";
@@ -122,16 +128,18 @@ export interface FactoryStats {
 	power_prod: number;
 	/** raw resources per minute */
 	resources: (ProductRef & { r: number })[];
+	/** alternate recipes used (v2) */
+	alts?: string[];
 }
 
-export type NotificationType = "comment" | "rating" | "follow" | "derivative" | "invite" | "featured";
+export type NotificationType = "comment" | "reply" | "mention" | "rating" | "follow" | "derivative" | "invite" | "featured" | "challenge";
 
 export interface Notification {
 	id: number;
 	type: NotificationType;
 	actor: string | null;
 	factory: { id: string; title: string } | null;
-	data: { stars?: number; excerpt?: string; comment_id?: number; room_id?: string; factory_title?: string | null; expires_at?: number; note?: string };
+	data: { stars?: number; excerpt?: string; comment_id?: number; room_id?: string; factory_title?: string | null; expires_at?: number; note?: string; challenge?: string; challenge_id?: number; won?: boolean };
 	created_at: number;
 	read: boolean;
 }
@@ -151,6 +159,29 @@ export interface Collection {
 	contains?: boolean;
 }
 
+export type ChallengePhase = "upcoming" | "submission" | "voting" | "ended" | "closed";
+
+export interface Challenge {
+	id: number;
+	title: string;
+	description: string;
+	starts_at: number;
+	submit_until: number;
+	vote_until: number;
+	phase: ChallengePhase;
+	entries: number;
+	winner: { id: string; title: string; author: string } | null;
+	can_manage: boolean;
+}
+
+export interface ChallengeInput {
+	title: string;
+	description: string;
+	starts_at: number;
+	submit_until: number;
+	vote_until: number;
+}
+
 export interface ProfileStats {
 	stats: { shared: number; views: number; copies: number; ratings_received: number; rating_avg: number | null; featured: number; comments: number; remixed: number };
 	badges: string[];
@@ -158,7 +189,10 @@ export interface ProfileStats {
 
 export interface Comment {
 	id: number;
-	author: string;
+	parent_id: number | null;
+	/** removed comment that still has replies (placeholder) */
+	removed: boolean;
+	author: string | null;
 	is_factory_owner: boolean;
 	body: string;
 	created_at: number;
@@ -307,12 +341,12 @@ export const api = {
 	me: () => request<{ user: User | null; maps: Record<string, string>; registration_open: boolean; lang: string; collab_url: string | null; collab_max_clients?: number; tags?: Record<string, string>; game_versions?: string[]; feed_unread?: number; notifications_unread?: number }>("GET", "/me"),
 	register: (username: string, email: string, password: string, accept_privacy: boolean) =>
 		request<{ user: User }>("POST", "/auth/register", { username, email, password, accept_privacy }),
-	login: (login: string, password: string) => request<{ user: User }>("POST", "/auth/login", { login, password }),
+	login: (login: string, password: string) => request<{ user?: User; two_factor?: boolean; ticket?: string }>("POST", "/auth/login", { login, password }),
 	logout: () => request<{ ok: true }>("POST", "/auth/logout", {}),
 	verify: (token: string) => request<{ ok: true }>("POST", "/auth/verify", { token }),
 	resendVerification: () => request<{ ok: true }>("POST", "/auth/resend-verification", {}),
 	forgot: (email: string) => request<{ ok: true }>("POST", "/auth/forgot", { email }),
-	reset: (token: string, password: string) => request<{ ok: true }>("POST", "/auth/reset", { token, password }),
+	reset: (token: string, password: string) => request<{ ok: true; login_required?: boolean }>("POST", "/auth/reset", { token, password }),
 
 	updateProfileSettings: (input: { digest_weekly?: boolean }) => request<{ user: User }>("PATCH", "/account", input),
 	updateProfile: (input: { bio?: string; autosave_seconds?: number }) => request<{ user: User }>("PATCH", "/account", input),
@@ -331,14 +365,26 @@ export const api = {
 	unrateFactory: (id: string) => request<RatingSummary>("DELETE", `/factories/${id}/rating`),
 	factoryRatings: (id: string) => request<{ ratings: { user_id: number; username: string; stars: number; updated_at: number }[] }>("GET", `/factories/${id}/ratings`),
 
-	shared: (params: { q?: string; map?: string; mod?: string; item?: string; resource?: string; tag?: string; version?: string; sort?: string; page?: number; user?: string }) =>
+	shared: (params: { q?: string; map?: string; mod?: string; item?: string; resource?: string; tag?: string; version?: string; sort?: string; page?: number; user?: string; buildable?: string }) =>
 		request<Paged<FactoryMeta>>("GET", `/shared${qs(params)}`),
 	sharedMods: () => request<{ mods: (ModRef & { count: number })[] }>("GET", "/shared/mods"),
 	sharedItems: () => request<{ items: (ProductRef & { count: number })[] }>("GET", "/shared/items"),
 	userProfile: (username: string) => request<{ user: User & FollowInfo & ProfileStats; factories: FactoryMeta[]; collections: Collection[] }>("GET", `/users/${encodeURIComponent(username)}`),
 	notifications: () => request<{ notifications: Notification[]; unread: number }>("GET", "/notifications"),
 	markNotificationsRead: (ids?: number[]) => request<{ unread: number }>("POST", "/notifications/read", ids ? { ids } : {}),
-	highlights: () => request<{ featured: FactoryMeta[]; trending: FactoryMeta[] }>("GET", "/shared/highlights"),
+	highlights: () => request<{ featured: FactoryMeta[]; trending: FactoryMeta[]; challenge: Challenge | null }>("GET", "/shared/highlights"),
+	similar: (id: string) => request<{ factories: FactoryMeta[] }>("GET", `/factories/${id}/similar`),
+	setAltRecipes: (recipes: string[]) => request<{ user: User }>("PUT", "/account/alt-recipes", { recipes }),
+	setNotifyPrefs: (prefs: Record<string, { bell: boolean; mail: boolean }>) => request<{ user: User }>("PUT", "/account/notify-prefs", { prefs }),
+	twoFactorSetup: () => request<{ secret: string; uri: string }>("POST", "/account/2fa/setup", {}),
+	twoFactorEnable: (code: string) => request<{ recovery_codes: string[]; user: User }>("POST", "/account/2fa/enable", { code }),
+	twoFactorDisable: (password: string) => request<{ user: User }>("POST", "/account/2fa/disable", { password }),
+	twoFactorLogin: (ticket: string, code: string) => request<{ user: User }>("POST", "/auth/2fa", { ticket, code }),
+	challenges: () => request<{ challenges: Challenge[] }>("GET", "/challenges"),
+	challenge: (id: number) => request<{ challenge: Challenge; entries: (FactoryMeta & { votes: number | null })[]; my_vote: string | null; my_entry: string | null }>("GET", `/challenges/${id}`),
+	enterChallenge: (id: number, factoryId: string) => request<{ ok: true }>("POST", `/challenges/${id}/entry`, { factory_id: factoryId }),
+	withdrawChallenge: (id: number) => request<{ ok: true }>("DELETE", `/challenges/${id}/entry`),
+	voteChallenge: (id: number, factoryId: string) => request<{ my_vote: string }>("PUT", `/challenges/${id}/vote`, { factory_id: factoryId }),
 	sharedResources: () => request<{ resources: (ProductRef & { count: number })[] }>("GET", "/shared/resources"),
 	myContacts: () => request<{ contacts: { username: string; following: boolean; follower: boolean }[] }>("GET", "/account/contacts"),
 	invite: (room_id: string, usernames: string[]) => request<{ sent: number }>("POST", "/collab/invite", { room_id, usernames }),
@@ -358,7 +404,7 @@ export const api = {
 	unbookmark: (id: string) => request<{ bookmarked: boolean }>("DELETE", `/factories/${id}/bookmark`),
 	myBookmarks: () => request<{ factories: FactoryMeta[] }>("GET", "/account/bookmarks"),
 	comments: (id: string) => request<{ comments: Comment[] }>("GET", `/factories/${id}/comments`),
-	addComment: (id: string, body: string) => request<{ comment: Comment }>("POST", `/factories/${id}/comments`, { body }),
+	addComment: (id: string, body: string, parentId?: number) => request<{ comment: Comment }>("POST", `/factories/${id}/comments`, { body, ...(parentId ? { parent_id: parentId } : {}) }),
 	editComment: (commentId: number, body: string) => request<{ comment: Comment }>("PUT", `/comments/${commentId}`, { body }),
 	deleteComment: (commentId: number) => request<{ ok: true }>("DELETE", `/comments/${commentId}`),
 	reportComment: (commentId: number, reason: string) => request<{ ok: true }>("POST", `/comments/${commentId}/report`, { reason }),
@@ -390,6 +436,11 @@ export const api = {
 		updateSettings: (values: Partial<Record<SettingKey, number | string>>) => request<{ settings: SiteSettings }>("PUT", "/admin/settings", values),
 		sessions: () => request<{ rooms: AdminSession[]; limits: { max_clients: number; max_rooms: number } }>("GET", "/admin/sessions"),
 		closeSession: (key: string) => request<{ ok: true }>("POST", `/admin/sessions/${key}/close`, {}),
+		createChallenge: (input: ChallengeInput) => request<{ challenge: Challenge }>("POST", "/admin/challenges", input),
+		updateChallenge: (id: number, input: Partial<ChallengeInput>) => request<{ challenge: Challenge }>("PUT", `/admin/challenges/${id}`, input),
+		deleteChallenge: (id: number) => request<{ ok: true }>("DELETE", `/admin/challenges/${id}`),
+		closeChallenge: (id: number) => request<{ challenge: Challenge }>("POST", `/admin/challenges/${id}/close`, {}),
+		stats: () => request<{ week_starts: number[]; series: Record<"users" | "factories" | "shared" | "comments" | "ratings", number[]> & { sessions: number[] | null } }>("GET", "/admin/stats"),
 		feature: (id: string, note: string) => request<{ factory: FactoryMeta }>("POST", `/admin/factories/${id}/feature`, { note }),
 		unfeature: (id: string) => request<{ factory: FactoryMeta }>("DELETE", `/admin/factories/${id}/feature`),
 	},

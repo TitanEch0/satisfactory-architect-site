@@ -15,7 +15,7 @@
 	let modFacets: (ModRef & { count: number })[] = $state([]);
 	let itemFacets: (ProductRef & { count: number })[] = $state([]);
 	let resourceFacets: (ProductRef & { count: number })[] = $state([]);
-	let highlights: { featured: FactoryMeta[]; trending: FactoryMeta[] } | null = $state(null);
+	let highlights: { featured: FactoryMeta[]; trending: FactoryMeta[]; challenge: import("$lib/community/api").Challenge | null } | null = $state(null);
 
 	// filters live in the URL so lists can be linked
 	const params = $derived(page.url.searchParams);
@@ -25,6 +25,7 @@
 	const item = $derived(params.get("item") ?? "");
 	const tag = $derived(params.get("tag") ?? "");
 	const resource = $derived(params.get("resource") ?? "");
+	const buildable = $derived(params.get("buildable") ?? "");
 	const version = $derived(params.get("version") ?? "");
 	const sort = $derived(params.get("sort") ?? "new");
 	const pageNo = $derived(Math.max(1, Number(params.get("page") ?? 1) || 1));
@@ -38,12 +39,12 @@
 	});
 
 	$effect(() => {
-		const query = { q: params.get("q") ?? "", map, mod, item, resource, tag, version, sort, page: pageNo };
+		const query = { q: params.get("q") ?? "", map, mod, item, resource, tag, version, sort, page: pageNo, buildable };
 		load(query);
 	});
 
 	let requestNo = 0;
-	async function load(query: { q: string; map: string; mod: string; item: string; resource: string; tag: string; version: string; sort: string; page: number }) {
+	async function load(query: { q: string; map: string; mod: string; item: string; resource: string; tag: string; version: string; sort: string; page: number; buildable: string }) {
 		const no = ++requestNo;
 		loading = true;
 		error = "";
@@ -88,6 +89,20 @@
 		<a class="c-btn primary" href="/" data-sveltekit-reload>{t("Eigene Factory teilen")}</a>
 	{/if}
 </div>
+
+{#if highlights?.challenge && pageNo === 1 && !params.toString()}
+	{@const c = highlights.challenge}
+	<a class="c-card challenge-banner" href={`/challenges/${c.id}`}>
+		<span class="flag">🏁</span>
+		<div>
+			<strong>{t("Challenge")}: {c.title}</strong>
+			<div class="c-muted">
+				{c.phase === "submission" ? t("Jetzt einreichen – bis {date}", { date: new Date(c.submit_until * 1000).toLocaleDateString() }) : t("Jetzt abstimmen – bis {date}", { date: new Date(c.vote_until * 1000).toLocaleDateString() })}
+				· {t("{n} Einreichungen", { n: c.entries })}
+			</div>
+		</div>
+	</a>
+{/if}
 
 {#if highlights && pageNo === 1 && !params.toString() && (highlights.featured.length > 0 || highlights.trending.length > 0)}
 	{@const week = highlights.featured[0]}
@@ -208,6 +223,13 @@
 	</label>
 </div>
 
+{#if session.user}
+	<label class="c-check buildable">
+		<input type="checkbox" checked={buildable === "1"} onchange={(e) => setParam("buildable", (e.target as HTMLInputElement).checked ? "1" : "")} />
+		<span>{t("Nur Factories, die ich nachbauen kann")} <span class="c-muted">({t("mit meinen {n} Alternativrezepten", { n: session.user.alt_recipes?.length ?? 0 })} – <a href="/konto?tab=recipes">{t("ändern")}</a>)</span></span>
+	</label>
+{/if}
+
 {#if error}
 	<div class="c-error">{error}</div>
 {/if}
@@ -258,6 +280,18 @@
 		.grow { flex: 1; min-width: 220px; }
 	}
 	.count { margin-bottom: 10px; font-size: 0.9em; }
+	.buildable { margin-bottom: 10px; }
+	.challenge-banner {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		margin-bottom: 16px;
+		color: var(--text);
+		text-decoration: none;
+		border-color: var(--primary);
+		.flag { font-size: 1.8em; }
+		&:hover strong { text-decoration: underline; }
+	}
 	.highlights {
 		margin-bottom: 18px;
 		h2 { margin: 18px 0 10px; }

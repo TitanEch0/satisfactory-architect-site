@@ -36,6 +36,7 @@ const PERMISSIONS = [
     'comments.manage'       => 'Kommentare entfernen',
     'sessions.manage'       => 'Gemeinsame Sitzungen einsehen und beenden',
     'factories.feature'     => 'Factories empfehlen (Startseite, „Factory der Woche“)',
+    'challenges.manage'     => 'Challenges anlegen, bearbeiten und entscheiden',
 ];
 
 /** stored factory versions per factory (older ones are deleted) and the minimum time between two of them */
@@ -340,6 +341,51 @@ function migrate(PDO $pdo): void
             UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'factories.feature')
                 WHERE name = 'Administrator' AND json_valid(permissions);
         SQL,
+        // alternate recipes, comment replies, notification settings, challenges, two-factor login
+        8 => <<<SQL
+            ALTER TABLE users ADD COLUMN alt_recipes_json TEXT NOT NULL DEFAULT '[]';
+            CREATE TABLE factory_alt_recipes (
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                recipe_class TEXT NOT NULL,
+                PRIMARY KEY (factory_id, recipe_class)
+            );
+            CREATE INDEX factory_alt_recipes_recipe ON factory_alt_recipes(recipe_class);
+            ALTER TABLE comments ADD COLUMN parent_id INTEGER REFERENCES comments(id) ON DELETE CASCADE;
+            CREATE INDEX comments_parent ON comments(parent_id);
+            ALTER TABLE users ADD COLUMN notify_prefs_json TEXT NOT NULL DEFAULT '{}';
+            CREATE TABLE challenges (
+                id INTEGER PRIMARY KEY,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                starts_at INTEGER NOT NULL,
+                submit_until INTEGER NOT NULL,
+                vote_until INTEGER NOT NULL,
+                created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                created_at INTEGER NOT NULL,
+                closed_at INTEGER,
+                winner_factory_id INTEGER REFERENCES factories(id) ON DELETE SET NULL
+            );
+            CREATE TABLE challenge_entries (
+                challenge_id INTEGER NOT NULL REFERENCES challenges(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                submitted_at INTEGER NOT NULL,
+                PRIMARY KEY (challenge_id, user_id)
+            );
+            CREATE TABLE challenge_votes (
+                challenge_id INTEGER NOT NULL REFERENCES challenges(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                voted_at INTEGER NOT NULL,
+                PRIMARY KEY (challenge_id, user_id)
+            );
+            ALTER TABLE users ADD COLUMN totp_secret TEXT;
+            ALTER TABLE users ADD COLUMN totp_enabled_at INTEGER;
+            ALTER TABLE users ADD COLUMN totp_recovery_json TEXT NOT NULL DEFAULT '[]';
+            ALTER TABLE users ADD COLUMN totp_last_step INTEGER NOT NULL DEFAULT 0;
+            UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'challenges.manage')
+                WHERE name = 'Administrator' AND json_valid(permissions);
+        SQL,
     ];
     foreach ($steps as $v => $sql) {
         if ($version < $v) {
@@ -634,6 +680,9 @@ function user_self(array $u): array
         'is_admin' => permissions_of($u) !== [],   // shows the staff area
         'autosave_seconds' => (int) ($u['autosave_seconds'] ?? 0),
         'digest_weekly' => (bool) ($u['digest_weekly'] ?? false),
+        'alt_recipes' => json_decode($u['alt_recipes_json'] ?? '[]', true) ?: [],
+        'notify_prefs' => (object) (json_decode($u['notify_prefs_json'] ?? '{}', true) ?: []),
+        'two_factor' => !empty($u['totp_enabled_at']),
     ];
 }
 

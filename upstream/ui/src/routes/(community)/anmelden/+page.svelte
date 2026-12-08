@@ -4,7 +4,9 @@
 	import { onMount } from "svelte";
 	import { t } from "$lib/community/i18n.svelte";
 
-	type Mode = "login" | "register" | "forgot";
+	type Mode = "login" | "register" | "forgot" | "twofactor";
+	let ticket = $state("");
+	let code = $state("");
 	let mode: Mode = $state("login");
 	let login = $state("");
 	let password = $state("");
@@ -41,6 +43,16 @@
 		try {
 			if (mode === "login") {
 				const res = await api.login(login.trim(), password);
+				if (res.two_factor && res.ticket) {
+					// second step: code from the authenticator app (or a recovery code)
+					ticket = res.ticket;
+					mode = "twofactor";
+					return;
+				}
+				session.user = res.user ?? null;
+				finish();
+			} else if (mode === "twofactor") {
+				const res = await api.twoFactorLogin(ticket, code.trim());
 				session.user = res.user;
 				finish();
 			} else if (mode === "register") {
@@ -82,7 +94,15 @@
 		{#if notice}<div class="c-success">{notice}</div>{/if}
 
 		<form onsubmit={submit}>
-			{#if mode === "login"}
+			{#if mode === "twofactor"}
+				<p class="c-muted" style="margin-bottom: 10px;">{t("Gib den 6-stelligen Code aus deiner Authenticator-App ein – oder einen deiner Wiederherstellungscodes.")}</p>
+				<label class="c-field">
+					<span>{t("Code")}</span>
+					<input type="text" inputmode="text" autocomplete="one-time-code" required maxlength="12" bind:value={code} />
+				</label>
+				<button class="c-btn primary full" type="submit" disabled={busy}>{busy ? t("Melde an…") : t("Bestätigen")}</button>
+				<button class="c-btn link forgot" type="button" onclick={() => { switchMode("login"); code = ""; }}>{t("Zurück")}</button>
+			{:else if mode === "login"}
 				<label class="c-field">
 					<span>{t("Benutzername oder E-Mail")}</span>
 					<input type="text" autocomplete="username" required bind:value={login} />

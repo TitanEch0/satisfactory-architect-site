@@ -24,8 +24,9 @@
 		}
 		busy = true;
 		try {
-			await api.reset(token, password);
-			location.href = "/konto";
+			const res = await api.reset(token, password);
+			// with two-factor login the new password is used for a normal login (with code)
+			location.href = res.login_required ? "/anmelden?next=%2Fkonto" : "/konto";
 		} catch (err: any) {
 			error = err.message;
 		} finally {

@@ -38,6 +38,7 @@
 			<nav>
 				<a href="/" data-sveltekit-reload>{t("Editor")}</a>
 				<a href="/factories" class:active={active("/factories") || active("/f")}>{t("Community-Factories")}</a>
+				<a href="/challenges" class:active={active("/challenges")}>{t("Challenges")}</a>
 				{#if session.user}
 					<a href="/feed" class:active={active("/feed")} title={t("Neues von Leuten, denen du folgst")}>
 						{t("Feed")}{#if session.feedUnread > 0}<span class="badge">{session.feedUnread > 99 ? "99+" : session.feedUnread}</span>{/if}

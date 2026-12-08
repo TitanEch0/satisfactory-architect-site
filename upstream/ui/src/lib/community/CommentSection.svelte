@@ -29,7 +29,7 @@
 		loading = true;
 		try {
 			comments = (await api.comments(factoryId)).comments;
-			onCount?.(comments.length);
+			onCount?.(comments.filter((c) => !c.removed).length);
 		} catch (e: any) {
 			error = e.message;
 		} finally {
@@ -56,7 +56,7 @@
 		const c = (await api.addComment(factoryId, body)).comment;
 		comments = [...comments, c];
 		draft = "";
-		onCount?.(comments.length);
+		onCount?.(comments.filter((x) => !x.removed).length);
 	});
 
 	const saveEdit = (c: Comment) => guarded(async () => {
@@ -66,11 +66,55 @@
 	});
 
 	const remove = (c: Comment) => guarded(async () => {
-		if (!confirm(t("Kommentar von {name} löschen?", { name: c.author }))) return;
+		if (!confirm(t("Kommentar von {name} löschen?", { name: c.author ?? "" }))) return;
 		await api.deleteComment(c.id);
-		comments = comments.filter((x) => x.id !== c.id);
-		onCount?.(comments.length);
+		// a top-level comment with replies stays as a placeholder
+		comments = comments.some((x) => x.parent_id === c.id && !x.removed)
+			? comments.map((x) => (x.id === c.id ? { ...x, removed: true, body: "", author: null } : x))
+			: comments.filter((x) => x.id !== c.id);
+		onCount?.(comments.filter((x) => !x.removed).length);
 	});
+
+	// threads: top-level comments with their replies (one level)
+	const threads = $derived.by(() => {
+		const roots = comments.filter((c) => c.parent_id === null);
+		return roots.map((root) => ({ root, replies: comments.filter((c) => c.parent_id === root.id) }));
+	});
+	const visibleCount = $derived(comments.filter((c) => !c.removed).length);
+
+	let replyTo: number | null = $state(null);
+	let replyText = $state("");
+
+	function startReply(c: Comment) {
+		replyTo = c.parent_id ?? c.id;
+		replyText = c.author && c.author !== session.user?.username ? `@${c.author} ` : "";
+	}
+
+	const sendReply = (root: Comment) => guarded(async () => {
+		const body = replyText.trim();
+		if (!body) return;
+		const c = (await api.addComment(factoryId, body, root.id)).comment;
+		comments = [...comments, c];
+		replyTo = null;
+		replyText = "";
+		onCount?.(comments.filter((x) => !x.removed).length);
+	});
+
+	/** text with @mentions as links */
+	function parts(body: string): { text: string; mention?: string }[] {
+		const out: { text: string; mention?: string }[] = [];
+		const re = /(^|[^A-Za-z0-9_])@([A-Za-z0-9_-]{3,24})/g;
+		let last = 0;
+		let m: RegExpExecArray | null;
+		while ((m = re.exec(body))) {
+			const at = m.index + m[1].length;
+			if (at > last) out.push({ text: body.slice(last, at) });
+			out.push({ text: "@" + m[2], mention: m[2] });
+			last = at + 1 + m[2].length;
+		}
+		if (last < body.length) out.push({ text: body.slice(last) });
+		return out;
+	}
 
 	const report = (c: Comment) => guarded(async () => {
 		if (!reportReason.trim()) return;
@@ -82,21 +126,26 @@
 </script>
 
 <section class="comments" id="kommentare">
-	<h2>{t("Kommentare")} {#if comments.length > 0}<span class="c-muted">({comments.length})</span>{/if}</h2>
+	<h2>{t("Kommentare")} {#if visibleCount > 0}<span class="c-muted">({visibleCount})</span>{/if}</h2>
 	{#if error}<div class="c-error">{error}</div>{/if}
 	{#if notice}<div class="c-success">{notice}</div>{/if}
 
 	{#if loading}
 		<p class="c-muted">{t("Lade…")}</p>
 	{:else}
-		<ul>
-			{#each comments as c (c.id)}
-				<li class="c-card comment">
+		{#snippet item(c: Comment)}
+			<div class="c-card comment" class:reply={c.parent_id !== null}>
+				{#if c.removed}
+					<p class="c-muted">{t("Kommentar gelöscht")}</p>
+				{:else}
 					<div class="head">
-						<a href={`/u/${encodeURIComponent(c.author)}`}><strong>{c.author}</strong></a>
+						<a href={`/u/${encodeURIComponent(c.author ?? "")}`}><strong>{c.author}</strong></a>
 						{#if c.is_factory_owner}<span class="c-chip owner">{t("Ersteller")}</span>{/if}
 						<span class="c-muted">{formatDate(c.created_at, true)}{c.edited_at ? " · " + t("bearbeitet") : ""}</span>
 						<span class="spacer"></span>
+						{#if session.user?.email_verified}
+							<button class="c-btn link small" onclick={() => startReply(c)}>{t("Antworten")}</button>
+						{/if}
 						{#if c.can_edit && editingId !== c.id}
 							<button class="c-btn link small" onclick={() => { editingId = c.id; editText = c.body; }}>{t("Bearbeiten")}</button>
 						{/if}
@@ -116,7 +165,7 @@
 							</div>
 						</form>
 					{:else}
-						<p class="c-pre body">{c.body}</p>
+						<p class="c-pre body">{#each parts(c.body) as part, i (i)}{#if part.mention}<a class="mention" href={`/u/${encodeURIComponent(part.mention)}`}>@{part.mention}</a>{:else}{part.text}{/if}{/each}</p>
 					{/if}
 					{#if reportingId === c.id}
 						<form class="report" onsubmit={(e) => { e.preventDefault(); report(c); }}>
@@ -124,6 +173,32 @@
 							<button type="button" class="c-btn small" onclick={() => (reportingId = null)}>{t("Abbrechen")}</button>
 							<button type="submit" class="c-btn small danger" disabled={busy || !reportReason.trim()}>{t("Melden")}</button>
 						</form>
+					{/if}
+				{/if}
+			</div>
+		{/snippet}
+
+		<ul>
+			{#each threads as thread (thread.root.id)}
+				<li class="thread">
+					{@render item(thread.root)}
+					{#if thread.replies.length > 0 || replyTo === thread.root.id}
+						<ul class="replies">
+							{#each thread.replies as r (r.id)}
+								<li>{@render item(r)}</li>
+							{/each}
+							{#if replyTo === thread.root.id}
+								<li>
+									<form class="reply-form" onsubmit={(e) => { e.preventDefault(); sendReply(thread.root); }}>
+										<textarea class="c-input" maxlength={MAX} bind:value={replyText} placeholder={t("Antwort… (@Name erwähnt jemanden)")}></textarea>
+										<div class="c-actions">
+											<button type="button" class="c-btn small" onclick={() => (replyTo = null)}>{t("Abbrechen")}</button>
+											<button type="submit" class="c-btn small primary" disabled={busy || !replyText.trim()}>{t("Antworten")}</button>
+										</div>
+									</form>
+								</li>
+							{/if}
+						</ul>
 					{/if}
 				</li>
 			{:else}
@@ -137,7 +212,7 @@
 			<p class="c-hint">{t("Bestätige zuerst deine E-Mail-Adresse, um zu kommentieren.")}</p>
 		{:else}
 			<form class="new" onsubmit={(e) => { e.preventDefault(); send(); }}>
-				<textarea class="c-input" maxlength={MAX} bind:value={draft} placeholder={t("Frage, Tipp oder Lob zur Factory…")}></textarea>
+				<textarea class="c-input" maxlength={MAX} bind:value={draft} placeholder={t("Frage, Tipp oder Lob zur Factory… (@Name erwähnt jemanden)")}></textarea>
 				<div class="c-actions">
 					<span class="c-hint">{tn(MAX - draft.length, "noch 1 Zeichen", "noch {n} Zeichen")}</span>
 					<button type="submit" class="c-btn primary" disabled={busy || !draft.trim()}>{t("Kommentieren")}</button>
@@ -177,6 +252,19 @@
 	.body {
 		line-height: 1.5;
 		overflow-wrap: anywhere;
+	}
+	.replies {
+		margin: 8px 0 0 28px;
+		padding-left: 12px;
+		border-left: 2px solid var(--background-300);
+		gap: 8px;
+	}
+	.mention {
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.reply-form textarea {
+		min-height: 60px;
 	}
 	.owner {
 		background-color: color-mix(in srgb, var(--primary) 20%, transparent);

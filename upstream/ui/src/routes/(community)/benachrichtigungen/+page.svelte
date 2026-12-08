@@ -37,11 +37,16 @@
 			case "derivative": return t("{name} hat „{title}“ geteilt – basiert auf deiner Factory", { name: actor, title });
 			case "invite": return title ? t("{name} lädt dich zur gemeinsamen Sitzung „{title}“ ein", { name: actor, title }) : t("{name} lädt dich zu einer gemeinsamen Sitzung ein", { name: actor });
 			case "featured": return t("„{title}“ wird jetzt vom Team empfohlen", { title });
+			case "reply": return t("{name} hat auf deinen Kommentar zu „{title}“ geantwortet", { name: actor, title });
+			case "mention": return t("{name} hat dich bei „{title}“ erwähnt", { name: actor, title });
+			case "challenge": return n.data.won
+				? t("Deine Factory „{title}“ hat die Challenge „{challenge}“ gewonnen 🏆", { title, challenge: n.data.challenge ?? "" })
+				: t("Die Challenge „{challenge}“ ist entschieden: „{title}“ hat gewonnen", { title, challenge: n.data.challenge ?? "" });
 			default: return n.type;
 		}
 	}
 
-	const icons: Record<string, string> = { comment: "💬", rating: "★", follow: "👤", derivative: "↳", invite: "🤝", featured: "🏆" };
+	const icons: Record<string, string> = { comment: "💬", reply: "↩", mention: "@", rating: "★", follow: "👤", derivative: "↳", invite: "🤝", featured: "🏆", challenge: "🏁" };
 
 	function expired(n: Notification): boolean {
 		return n.type === "invite" && !!n.data.expires_at && n.data.expires_at * 1000 < Date.now();
@@ -49,7 +54,10 @@
 
 	function href(n: Notification): string | null {
 		switch (n.type) {
-			case "comment": return n.factory ? `/f/${n.factory.id}#kommentare` : null;
+			case "comment":
+			case "reply":
+			case "mention": return n.factory ? `/f/${n.factory.id}#kommentare` : null;
+			case "challenge": return n.data.challenge_id ? `/challenges/${n.data.challenge_id}` : n.factory ? `/f/${n.factory.id}` : null;
 			case "follow": return n.actor ? `/u/${encodeURIComponent(n.actor)}` : null;
 			case "invite": return n.data.room_id && !expired(n) ? `/?room=${encodeURIComponent(n.data.room_id)}` : null;
 			default: return n.factory ? `/f/${n.factory.id}` : null;
@@ -84,7 +92,7 @@
 					{:else}
 						<span>{text(n)}</span>
 					{/if}
-					{#if n.type === "comment" && n.data.excerpt}<div class="excerpt c-pre">„{n.data.excerpt}“</div>{/if}
+					{#if (n.type === "comment" || n.type === "reply" || n.type === "mention") && n.data.excerpt}<div class="excerpt c-pre">„{n.data.excerpt}“</div>{/if}
 					{#if n.type === "featured" && n.data.note}<div class="excerpt">{n.data.note}</div>{/if}
 					{#if n.type === "invite"}<div class="c-hint">{expired(n) ? t("Einladung abgelaufen") : t("Gilt 24 Stunden – öffnet den Editor in einem neuen Tab.")}</div>{/if}
 					<div class="c-muted when">{formatDate(n.created_at, true)}</div>

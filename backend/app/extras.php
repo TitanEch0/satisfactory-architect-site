@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 /* ================================================================== notifications */
 
-const NOTIFICATION_TYPES = ['comment', 'rating', 'follow', 'derivative', 'invite', 'featured'];
+const NOTIFICATION_TYPES = ['comment', 'reply', 'mention', 'rating', 'follow', 'derivative', 'invite', 'featured', 'challenge'];
 const MAX_NOTIFICATIONS_PER_USER = 200;
 
 /**
@@ -19,6 +19,10 @@ const MAX_NOTIFICATIONS_PER_USER = 200;
 function notify(int $userId, string $type, ?int $actorId, ?int $factoryId, array $data = []): void
 {
     if ($actorId !== null && $actorId === $userId) {
+        return;
+    }
+    // the user switched this kind off ("Benachrichtigungen" in the settings)
+    if ((notify_prefs($userId)[$type]['bell'] ?? true) === false) {
         return;
     }
     if ($type === 'rating' || $type === 'follow') {
@@ -93,6 +97,11 @@ function notification_text(array $n, string $lang): string
         'derivative' => $en ? "$actor shared \"$title\", based on your factory" : "$actor hat „{$title}“ geteilt – basiert auf deiner Factory",
         'invite' => $en ? "$actor invited you to a shared session" : "$actor hat dich zu einer gemeinsamen Sitzung eingeladen",
         'featured' => $en ? "\"$title\" is now recommended by the team" : "„{$title}“ wird jetzt vom Team empfohlen",
+        'reply' => $en ? "$actor replied to your comment on \"$title\"" : "$actor hat auf deinen Kommentar zu „{$title}“ geantwortet",
+        'mention' => $en ? "$actor mentioned you on \"$title\"" : "$actor hat dich bei „{$title}“ erwähnt",
+        'challenge' => !empty($data['won'])
+            ? ($en ? "Your factory \"$title\" won the challenge \"" . ($data['challenge'] ?? '') . '"' : "Deine Factory „{$title}“ hat die Challenge „" . ($data['challenge'] ?? '') . '“ gewonnen')
+            : ($en ? 'The challenge "' . ($data['challenge'] ?? '') . "\" was decided: \"$title\" won" : 'Die Challenge „' . ($data['challenge'] ?? '') . "“ ist entschieden: „{$title}“ hat gewonnen"),
         default => $n['type'],
     };
 }
@@ -128,7 +137,9 @@ function maybe_send_digests(): void
 
 function send_digest(array $u): void
 {
-    $rows = array_filter(notification_rows((int) $u['id'], 50, (int) $u['digest_sent_at']), fn ($n) => $n['read_at'] === null);
+    $prefs = json_decode($u['notify_prefs_json'] ?? '{}', true) ?: [];
+    $rows = array_filter(notification_rows((int) $u['id'], 50, (int) $u['digest_sent_at']),
+        fn ($n) => $n['read_at'] === null && ($prefs[$n['type']]['mail'] ?? true) !== false);
     q('UPDATE users SET digest_sent_at = ? WHERE id = ?', [time(), $u['id']]);
     if (!$rows) {
         return;
@@ -171,7 +182,12 @@ function validate_stats(mixed $stats): array
         }
         $out[$c] = ['c' => $c, 'n' => $n, 'i' => $i, 'r' => round((float) $rate, 2)];
     }
-    return ['v' => 1, 'power_use' => round((float) $use, 1), 'power_prod' => round((float) $prod, 1), 'resources' => array_values($out)];
+    $alts = array_key_exists('alts', $stats) ? validate_recipe_list($stats['alts']) : null;
+    $result = ['v' => $alts !== null ? 2 : 1, 'power_use' => round((float) $use, 1), 'power_prod' => round((float) $prod, 1), 'resources' => array_values($out)];
+    if ($alts !== null) {
+        $result['alts'] = $alts;
+    }
+    return $result;
 }
 
 function store_stats(int $factoryId, array $stats): void
@@ -180,6 +196,9 @@ function store_stats(int $factoryId, array $stats): void
     q('DELETE FROM factory_resources WHERE factory_id = ?', [$factoryId]);
     foreach ($stats['resources'] as $r) {
         q('INSERT INTO factory_resources (factory_id, item_class, name, icon, rate) VALUES (?, ?, ?, ?, ?)', [$factoryId, $r['c'], $r['n'], $r['i'], $r['r']]);
+    }
+    if (isset($stats['alts'])) {
+        sync_alt_recipes($factoryId, $stats['alts']);
     }
 }
 
@@ -214,6 +233,7 @@ function h_highlights(): never
     json_out([
         'featured' => array_map(fn ($f) => factory_meta($f, $viewer), $featured),
         'trending' => array_map(fn ($f) => factory_meta($f, $viewer), $trending),
+        'challenge' => current_challenge($viewer),
     ]);
 }
 

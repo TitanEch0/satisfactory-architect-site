@@ -104,6 +104,23 @@ Site side:
 - **PWA**: `static/manifest.webmanifest`, icons `static/icon-*.png`, `src/service-worker.ts` (shell precached, `/img/` cached on use,
   navigations network-first, `/api/` never cached); "App installieren" in the editor bar when the browser offers it.
 
+## Extras, schema v8 (`backend/app/more.php`)
+
+- **Alternate recipes**: users mark unlocked ones (`users.alt_recipes_json`, "Meine Factories → Alternativrezepte"); factories store
+  the alternates they use (`stats.alts`, stats v2, `factory_alt_recipes`). `/api/shared?buildable=1` = no alternate the user lacks
+  (only factories with v2 stats). Older saves get v2 when the owner opens the factory page.
+- **Similar factories** (`/api/factories/<id>/similar`): shared products ×3, tags ×2, resources ×1, same map ×1, score ≥ 3.
+- **Image export** in the viewer (`/ansehen/<id>` → PNG up to ~4000 px, drawn with `drawPage()`).
+- **Comment replies** (`comments.parent_id`, one level) and **@mentions** (notification types `reply`, `mention`; each person once).
+- **Notification settings** per type (`users.notify_prefs_json`: `bell` off = not stored, `mail` off = not in the digest).
+- **Challenges** (`challenges`, `challenge_entries`, `challenge_votes`; permission `challenges.manage`): phases upcoming → submission
+  → voting → ended → closed. One entry per user (own public factory), one vote per user (not own), totals shown after the vote.
+  "Entscheiden" picks the most votes (tie: earliest entry), features it and notifies all entrants (`challenge`).
+- **Two-factor login** (TOTP, RFC 6238): secret AES-256-GCM-encrypted with `data/app.key` (created on first use, 0600), 10 hashed
+  recovery codes, replay protection (`totp_last_step`). Login returns `{two_factor, ticket}` (5 min) → `POST /api/auth/2fa`.
+  A password reset does not log in when 2FA is on. The setup shows the key + an `otpauth://` link (no QR code yet: needs a library).
+- **Admin statistics** (`/api/admin/stats`, tab "Statistik"): 12 weekly series; sessions from the collab server's `/internal/stats`.
+
 ## Previews, products, link previews
 
 - The browser computes both when saving (`ui/src/lib/community/factoryInsights.ts`, the server has no game data):

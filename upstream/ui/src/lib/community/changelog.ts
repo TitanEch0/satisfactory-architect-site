@@ -28,6 +28,21 @@ export const BASE = {
 
 export const CHANGELOG: ChangelogEntry[] = [
 	{
+		id: 10,
+		date: "2026-12-08",
+		title: { de: "Alternativrezepte, Challenges, Zwei-Faktor-Anmeldung und mehr", en: "Alternate recipes, challenges, two-factor login and more" },
+		items: [
+			{ de: "Freigeschaltete Alternativrezepte im Profil festhalten: Die Community-Liste zeigt auf Wunsch nur Factories, die du nachbauen kannst, und jede Factory-Seite, welche Rezepte dir fehlen.", en: "Keep track of your unlocked alternate recipes: the community list can show only factories you can rebuild, and every factory page shows which recipes you lack." },
+			{ de: "Ähnliche Factories auf der Detailseite – mit gleichen Produkten, Tags oder Rohstoffen.", en: "Similar factories on the detail page – with the same products, tags or resources." },
+			{ de: "Eine Seite der Factory in hoher Auflösung als Bild speichern (Nur-Lesen-Ansicht → „Als Bild speichern“).", en: "Save a page of a factory as a high-resolution image (read-only view → \"Save as image\")." },
+			{ de: "Auf Kommentare antworten und Leute mit @Name erwähnen – beides gibt eine Benachrichtigung.", en: "Reply to comments and mention people with @name – both send a notification." },
+			{ de: "Benachrichtigungen einzeln einstellen: pro Art für 🔔 und für die Wochen-Mail.", en: "Notification settings per kind: for 🔔 and for the weekly e-mail." },
+			{ de: "Challenges: Das Team stellt eine Aufgabe, ihr reicht Factories ein und stimmt ab; der Gewinner wird „Factory der Woche“.", en: "Challenges: the team sets a task, you enter factories and vote; the winner becomes \"Factory of the week\"." },
+			{ de: "Zwei-Faktor-Anmeldung mit einer Authenticator-App, inklusive Wiederherstellungscodes.", en: "Two-factor login with an authenticator app, including recovery codes." },
+			{ de: "Admin: Statistik der letzten 12 Wochen (neue Nutzer, Factories, Kommentare, Bewertungen, Sitzungen).", en: "Admin: statistics of the last 12 weeks (new users, factories, comments, ratings, sessions)." },
+		],
+	},
+	{
 		id: 9,
 		date: "2026-12-08",
 		title: { de: "Benachrichtigungen, Bilanz, Sammlungen, Chat und App", en: "Notifications, balance, collections, chat and app" },

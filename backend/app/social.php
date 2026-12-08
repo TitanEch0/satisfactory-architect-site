@@ -81,8 +81,15 @@ function comment_out(array $c, ?array $viewer, array $f): array
 {
     $mine = $viewer !== null && (int) $viewer['id'] === (int) $c['user_id'];
     $factoryOwner = $viewer !== null && (int) $viewer['id'] === (int) $f['user_id'];
+    if ($c['removed_at'] !== null) {
+        // a removed comment that still has replies: only a placeholder
+        return ['id' => (int) $c['id'], 'parent_id' => null, 'removed' => true, 'author' => null, 'is_factory_owner' => false, 'body' => '',
+            'created_at' => (int) $c['created_at'], 'edited_at' => null, 'can_edit' => false, 'can_delete' => false];
+    }
     return [
         'id' => (int) $c['id'],
+        'parent_id' => $c['parent_id'] !== null ? (int) $c['parent_id'] : null,
+        'removed' => false,
         'author' => $c['username'],
         'is_factory_owner' => (int) $c['user_id'] === (int) $f['user_id'],
         'body' => $c['body'],
@@ -103,7 +110,9 @@ function h_comments(string $pid): never
     $u = current_user();
     $f = commentable_factory($pid, $u);
     $rows = q('SELECT c.*, u.username FROM comments c JOIN users u ON u.id = c.user_id
-        WHERE c.factory_id = ? AND c.removed_at IS NULL AND u.banned_at IS NULL ORDER BY c.created_at ASC LIMIT 500', [$f['id']])->fetchAll();
+        WHERE c.factory_id = ? AND u.banned_at IS NULL AND (c.removed_at IS NULL
+            OR EXISTS (SELECT 1 FROM comments r WHERE r.parent_id = c.id AND r.removed_at IS NULL))
+        ORDER BY c.created_at ASC LIMIT 500', [$f['id']])->fetchAll();
     json_out(['comments' => array_map(fn ($c) => comment_out($c, $u, $f), $rows)]);
 }
 
@@ -125,10 +134,22 @@ function h_comment_create(string $pid): never
     }
     $body = comment_body();
     rate_limit('comment:' . $u['id'], 20, 3600);
-    q('INSERT INTO comments (factory_id, user_id, body, created_at) VALUES (?, ?, ?, ?)', [$f['id'], $u['id'], $body, time()]);
+    // replies: one level, always to a top-level comment of the same factory
+    $parent = null;
+    $parentId = body()['parent_id'] ?? null;
+    if ($parentId !== null) {
+        $parent = is_int($parentId) ? row('SELECT * FROM comments WHERE id = ? AND factory_id = ? AND removed_at IS NULL', [$parentId, $f['id']]) : null;
+        if ($parent === null) {
+            fail(404, 'Kommentar nicht gefunden.');
+        }
+        if ($parent['parent_id'] !== null) {
+            $parent = row('SELECT * FROM comments WHERE id = ?', [$parent['parent_id']]) ?? $parent;
+        }
+    }
+    q('INSERT INTO comments (factory_id, user_id, body, created_at, parent_id) VALUES (?, ?, ?, ?, ?)', [$f['id'], $u['id'], $body, time(), $parent['id'] ?? null]);
     $id = (int) db()->lastInsertId();
     refresh_comment_count((int) $f['id']);
-    notify((int) $f['user_id'], 'comment', (int) $u['id'], (int) $f['id'], ['comment_id' => $id, 'excerpt' => mb_substr($body, 0, 140)]);
+    notify_comment($f, $u, $id, $body, $parent);
     $c = row('SELECT c.*, u.username FROM comments c JOIN users u ON u.id = c.user_id WHERE c.id = ?', [$id]);
     json_out(['comment' => comment_out($c, $u, $f)], 201);
 }

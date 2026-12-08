@@ -98,6 +98,13 @@
 		(at most the last 100), not stored permanently. Invitations can only be sent to people you follow or who follow you.
 	</p>
 
+	<h2>Recipes, challenges, two-factor login</h2>
+	<p>
+		The alternate recipes you mark as unlocked are stored with your account and only used for your own filters. Challenge entries are
+		public with your username; votes are stored with your account, only the totals are shown after the vote. If you turn on two-factor
+		login, we store the secret key of your authenticator app encrypted, plus hashed one-time recovery codes; you can turn it off at any time.
+	</p>
+
 	<h2>App and offline use</h2>
 	<p>
 		If you install the site as an app, your browser keeps the program files and the item icons in its cache so the editor also works
@@ -201,6 +208,14 @@
 		deinem Profil sichtbar. Chat-Nachrichten in gemeinsamen Sitzungen gehen nur an die Teilnehmer des Raums und werden nur im Arbeitsspeicher gehalten,
 		solange der Raum aktiv ist (höchstens die letzten 100), nicht dauerhaft gespeichert. Einladungen kannst du nur an Leute schicken, denen du folgst
 		oder die dir folgen.
+	</p>
+
+	<h2>Rezepte, Challenges, Zwei-Faktor-Anmeldung</h2>
+	<p>
+		Die Alternativrezepte, die du als freigeschaltet markierst, werden mit deinem Konto gespeichert und nur für deine eigenen Filter genutzt.
+		Einreichungen zu Challenges sind öffentlich mit deinem Benutzernamen; Stimmen werden mit deinem Konto gespeichert, angezeigt werden nach der
+		Abstimmung nur die Summen. Schaltest du die Zwei-Faktor-Anmeldung ein, speichern wir den geheimen Schlüssel deiner Authenticator-App
+		verschlüsselt sowie gehashte Einmal-Wiederherstellungscodes; ausschalten kannst du sie jederzeit.
 	</p>
 
 	<h2>App und Offline-Nutzung</h2>
