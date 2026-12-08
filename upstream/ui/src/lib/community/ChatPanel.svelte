@@ -95,8 +95,9 @@
 <style lang="scss">
 	.chat {
 		position: fixed;
-		right: 14px;
-		bottom: 44px;
+		/* left of the session status ("2 Users", bottom right of the page view, 10px above the pages bar) */
+		right: 96px;
+		bottom: 37px;
 		z-index: 900;
 	}
 	.toggle {
@@ -118,7 +119,7 @@
 		font-weight: 700;
 	}
 	.panel {
-		width: min(340px, calc(100vw - 28px));
+		width: min(340px, calc(100vw - 110px));
 		height: 380px;
 		display: flex;
 		flex-direction: column;
