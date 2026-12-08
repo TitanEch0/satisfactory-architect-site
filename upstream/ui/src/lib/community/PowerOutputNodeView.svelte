@@ -7,7 +7,7 @@
 	import { satisfactoryDatabase as db } from "$lib/satisfactoryDatabase";
 	import { t } from "./i18n.svelte";
 	import { buildingName } from "./gameNames";
-	import { generatorPower, linkedGenerators, POWER_ICON } from "./power";
+	import { generatorPower, linkedGenerators, powerConnectorSlots, POWER_ICON } from "./power";
 	import SfIconView from "$lib/components/SFIconView.svelte";
 
 	const { node }: { node: GraphNode<GraphNodePowerOutputProperties> } = $props();
@@ -30,11 +30,12 @@
 		return [...counts].map(([c, n]) => `${floatToString(n, 2)} × ${buildingName(c, db.buildings[c]?.displayName ?? c)}`).join(", ");
 	});
 
-	// dashed lines from the right edge of each generator to this box (local coordinates)
+	// dashed lines from the power connector of each generator to this box (local coordinates)
 	const lines = $derived(
 		generators.map((g) => {
-			const sx = g.position.x + g.size.x / 2 - node.position.x;
-			const sy = g.position.y - node.position.y;
+			const slot = powerConnectorSlots(page, g, 1)[0];
+			const sx = g.position.x + slot.x + 18 - node.position.x;
+			const sy = g.position.y + slot.y - node.position.y;
 			const ex = -node.size.x / 2;
 			const mx = (sx + ex) / 2;
 			return { id: g.id, d: `M${sx},${sy} C${mx},${sy} ${mx},0 ${ex},0` };

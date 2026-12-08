@@ -1160,5 +1160,6 @@
 	"Vom Strom-Ausgang trennen": "Disconnect from power output",
 	"Strom-Ausgang für alle freien Kraftwerke ({n})": "Power output for all free generators ({n})",
 	"Kein Kraftwerk angeschlossen – Rechtsklick auf ein Kraftwerk": "No generator connected – right-click a generator",
-	"Kraftwerke an einen Strom-Ausgang anschließen, damit andere Seiten ihren Strom nutzen können, die diese Seite als Factory einbinden. Einzeln: Rechtsklick auf ein Kraftwerk.": "Connect generators to a power output so other pages that use this page as a factory can use their power. Single ones: right-click a generator."
+	"Kraftwerke an einen Strom-Ausgang anschließen, damit andere Seiten ihren Strom nutzen können, die diese Seite als Factory einbinden. Einzeln: Rechtsklick auf ein Kraftwerk.": "Connect generators to a power output so other pages that use this page as a factory can use their power. Single ones: right-click a generator.",
+	"{mw} – zu einem Strom-Ausgang ziehen (oder auf freie Fläche für einen neuen)": "{mw} – drag to a power output (or to free space for a new one)"
 }

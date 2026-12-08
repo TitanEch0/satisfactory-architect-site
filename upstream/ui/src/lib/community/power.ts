@@ -151,6 +151,23 @@ export function linkGenerators(page: GraphPage, output: GraphNode | null, genera
 	}
 }
 
+/**
+ * Positions (relative to the node) of power connectors on the right edge of a production node: below its item output
+ * joints, or centred when it has none.
+ */
+export function powerConnectorSlots(page: GraphPage, node: GraphNode, count: number, jointRadius = 16): { x: number; y: number }[] {
+	if (count <= 0) return [];
+	const outY: number[] = [];
+	for (const id of node.children) {
+		const j = page.nodes.get(id);
+		const p = j?.properties as { type?: string; jointType?: string } | undefined;
+		if (p?.type === "resource-joint" && p.jointType === "output") outY.push(j!.position.y);
+	}
+	const step = 2 * jointRadius + 36;   // room for the MW and name labels below each connector
+	const start = outY.length > 0 ? Math.max(...outY) + step : -((count - 1) * step) / 2;
+	return Array.from({ length: count }, (_, i) => ({ x: node.size.x / 2, y: start + i * step }));
+}
+
 /** creates a power output right of the given generators and links them */
 export function createOutputFor(page: GraphPage, generators: GraphNode[], name: string): GraphNode {
 	const xs = generators.map((g) => g.position.x + g.size.x / 2);
