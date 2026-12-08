@@ -209,6 +209,7 @@
 		</div>
 		<div class="c-row">
 			<button class="c-btn" disabled={exporting} onclick={exportPng} title={t("Die ganze Seite in hoher Auflösung als PNG speichern")}>🖼 {exporting ? t("Lade…") : t("Als Bild speichern")}</button>
+			<a class="c-btn" href={`/bauliste/${factory.id}`}>📋 {t("Bauliste")}</a>
 			<a class="c-btn primary" href={`/?open=${factory.id}`} data-sveltekit-reload>{t("Im Editor öffnen")}</a>
 		</div>
 	</div>

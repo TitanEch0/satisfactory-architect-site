@@ -14,6 +14,9 @@
 	import ResourceBalance from "$lib/community/ResourceBalance.svelte";
 	import CollectionPicker from "$lib/community/CollectionPicker.svelte";
 	import { altRecipe } from "$lib/community/altRecipes";
+	import CoauthorManager from "$lib/community/CoauthorManager.svelte";
+	import ReportCategorySelect from "$lib/community/ReportCategorySelect.svelte";
+	import type { ReportCategory } from "$lib/community/api";
 
 	const id = $derived(page.params.id ?? "");
 
@@ -27,6 +30,21 @@
 	let copied = $state(false);
 	let reporting = $state(false);
 	let reportReason = $state("");
+	let reportCategory: ReportCategory = $state("other");
+	let subscribeBusy = $state(false);
+
+	async function toggleSubscribe() {
+		if (!factory) return;
+		subscribeBusy = true;
+		try {
+			const res = factory.subscribed ? await api.unsubscribe(factory.id) : await api.subscribe(factory.id);
+			factory = { ...factory, subscribed: res.subscribed };
+		} catch (e: any) {
+			error = e.message;
+		} finally {
+			subscribeBusy = false;
+		}
+	}
 	let ratingBusy = $state(false);
 	let ratings: { user_id: number; username: string; stars: number; updated_at: number }[] | null = $state(null);
 	let showRevisions = $state(false);
@@ -175,11 +193,11 @@
 	}
 
 	async function remove() {
-		if (!factory || !confirm(t("„{title}“ endgültig löschen? Das kann nicht rückgängig gemacht werden.", { title: factory.title }))) return;
+		if (!factory || !confirm(t("„{title}“ in den Papierkorb verschieben? Du kannst sie dort 30 Tage lang wiederherstellen.", { title: factory.title }))) return;
 		try {
 			await api.deleteFactory(factory.id);
 			if (linkedFactory.value?.id === factory.id) linkedFactory.value = null;
-			goto("/konto");
+			goto("/konto?tab=trash");
 		} catch (e: any) {
 			error = e.message;
 		}
@@ -211,7 +229,7 @@
 		if (!factory || !reportReason.trim()) return;
 		busy = true;
 		try {
-			await api.reportFactory(factory.id, reportReason.trim());
+			await api.reportFactory(factory.id, reportReason.trim(), reportCategory);
 			reporting = false;
 			reportReason = "";
 			notice = t("Danke! Die Meldung wurde an die Moderation weitergeleitet.");
@@ -230,6 +248,17 @@
 			await api.admin.removeFactory(factory.id, reason.trim());
 			await load(factory.id);
 			notice = t("Factory entfernt.");
+		} catch (e: any) {
+			error = e.message;
+		}
+	}
+
+	async function leaveCoauthor() {
+		if (!factory || !session.user || !confirm(t("Als Co-Autor von „{title}“ austreten?", { title: factory.title }))) return;
+		try {
+			await api.removeCoauthor(factory.id, session.user.username);
+			if (linkedFactory.value?.id === factory.id) linkedFactory.value = null;
+			await load(factory.id);
 		} catch (e: any) {
 			error = e.message;
 		}
@@ -318,9 +347,12 @@
 					{#if factory.author}{t("von")} <a href={`/u/${encodeURIComponent(factory.author)}`}>{factory.author}</a>
 						{#if !factory.is_owner && session.user}<FollowButton username={factory.author} small bind:followed={() => factory?.author_followed ?? false, (v) => factory && (factory = { ...factory, author_followed: v })} />{/if}
 						· {/if}
+					{#if factory.coauthors && factory.coauthors.length > 0}
+						{t("mit")} {#each factory.coauthors as name, i (name)}{i > 0 ? ", " : ""}<a href={`/u/${encodeURIComponent(name)}`}>{name}</a>{/each} ·
+					{/if}
 					{factory.shared_at ? t("geteilt am {date}", { date: formatDate(factory.shared_at) }) : t("erstellt am {date}", { date: formatDate(factory.created_at) })}
 					{#if factory.updated_at > (factory.shared_at ?? factory.created_at) + 60}
-						· {t("aktualisiert {date}", { date: formatDate(factory.updated_at) })}
+						· {t("aktualisiert {date}", { date: formatDate(factory.updated_at) })}{factory.updated_by && factory.coauthors?.length ? " " + t("von {author}", { author: factory.updated_by }) : ""}
 					{/if}
 				</div>
 				{#if factory.based_on}
@@ -332,6 +364,7 @@
 				<div class="buttons">
 					<a class="c-btn primary" href={`/?open=${factory.id}`} data-sveltekit-reload>{t("Im Editor öffnen")}</a>
 					<a class="c-btn" href={`/ansehen/${factory.id}`} title={t("Ansehen – nur lesen, ohne Editor-Tab")}>👁 {t("Ansehen")}</a>
+					<a class="c-btn" href={`/bauliste/${factory.id}`} title={t("Alle Gebäude mit Anzahl zum Abhaken – auch zum Drucken")}>📋 {t("Bauliste")}</a>
 					<a class="c-btn" href={`/?import=${factory.id}`} data-sveltekit-reload title={t("Fügt die Seiten dieser Factory zu deinem aktuellen Arbeitsbereich hinzu")}>{t("Seiten importieren")}</a>
 					<button class="c-btn" onclick={download}>{t("JSON herunterladen")}</button>
 					{#if factory.visibility !== "private" && !factory.removed}
@@ -339,6 +372,11 @@
 					{/if}
 					{#if session.user && (factory.is_owner || (factory.visibility !== "private" && !factory.removed))}
 						<CollectionPicker factoryId={factory.id} />
+					{/if}
+					{#if canBookmark}
+						<button class="c-btn" disabled={subscribeBusy} onclick={toggleSubscribe} title={t("Benachrichtigung, wenn der Ersteller eine neue Version speichert")}>
+							{factory.subscribed ? t("🔔 Abonniert ✓") : t("🔔 Updates abonnieren")}
+						</button>
 					{/if}
 					{#if canBookmark}
 						<button class="c-btn" class:primary={!factory.bookmarked} disabled={bookmarkBusy} onclick={toggleBookmark} title={t("Gemerkte Factories findest du unter „Meine Factories“ → „Gemerkt“")}>
@@ -370,6 +408,17 @@
 					<div class="c-card description c-pre">{factory.description}</div>
 				{:else}
 					<p class="c-muted">{t("Keine Beschreibung.")}</p>
+				{/if}
+
+				{#if factory.changes && factory.changes.length > 0}
+					<section class="changes">
+						<h2>{t("Änderungen")}</h2>
+						<ul>
+							{#each factory.changes as c, i (i)}
+								<li><span class="c-muted">{formatDate(c.created_at, true)}{c.author ? " · " + c.author : ""}</span> {c.note}</li>
+							{/each}
+						</ul>
+					</section>
 				{/if}
 
 				{#if similar.length > 0}
@@ -498,6 +547,16 @@
 					{/if}
 				</div>
 
+				{#if !factory.is_owner && factory.can_edit}
+					<div class="c-card owner">
+						<h2>{t("Du bist Co-Autor")}</h2>
+						<p class="c-hint">{t("Du kannst diese Factory im Editor öffnen und speichern.")}</p>
+						<div class="c-row">
+							<button class="c-btn" onclick={() => (showRevisions = true)}>{t("Versionen")}</button>
+							<button class="c-btn" onclick={leaveCoauthor}>{t("Als Co-Autor austreten")}</button>
+						</div>
+					</div>
+				{/if}
 				{#if factory.is_owner}
 					<div class="c-card owner">
 						<h2>{t("Deine Factory")}</h2>
@@ -506,12 +565,14 @@
 							<button class="c-btn" onclick={() => (showRevisions = !showRevisions)}>{t("Versionen")}</button>
 							<button class="c-btn danger" onclick={remove}>{t("Löschen")}</button>
 						</div>
+						<CoauthorManager factoryId={factory.id} onChange={(list) => factory && (factory = { ...factory, coauthors: list })} />
 
 					</div>
 				{:else if session.user && factory.visibility !== "private" && !factory.removed}
 					<div class="report">
 						{#if reporting}
 							<div class="c-card">
+								<ReportCategorySelect bind:value={reportCategory} />
 								<label class="c-field">
 									<span>{t("Warum meldest du diese Factory?")}</span>
 									<textarea maxlength="1000" bind:value={reportReason} placeholder={t("z. B. beleidigender Inhalt, Spam, kopiert ohne Erlaubnis…")}></textarea>
@@ -710,6 +771,15 @@
 	}
 	.report {
 		text-align: right;
+	}
+	.changes {
+		margin-top: 24px;
+		ul {
+			padding-left: 18px;
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+		}
 	}
 	.alts {
 		list-style: none;

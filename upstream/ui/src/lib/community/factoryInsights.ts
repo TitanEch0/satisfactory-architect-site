@@ -114,6 +114,67 @@ export function computeStats(appJson: Json): FactoryStats {
 	return { v: 2, power_use: Math.round(powerUse * 10) / 10, power_prod: Math.round(powerProd * 10) / 10, resources, alts: [...alts].sort() };
 }
 
+/** One row of the building list: a machine type with its count and what it runs. */
+export interface BuildingRow {
+	c: string;
+	name: string;
+	icon: string | null;
+	/** sum of the multipliers (fractions = underclocked machines) */
+	count: number;
+	/** MW for all of them */
+	power: number;
+	uses: { name: string; count: number }[];
+}
+
+/** the editor's game data names the smelter "Foundry" (upstream data bug); the building list shows the right name */
+const BUILDING_NAME_FIXES: Record<string, string> = { Build_SmelterMk1_C: "Smelter" };
+
+/** Buildings by type over all pages, for the building list / print view. */
+export function buildingList(appJson: Json): BuildingRow[] {
+	const rows = new Map<string, BuildingRow>();
+	const add = (buildingClass: string, use: string, m: number, power: number) => {
+		const b = satisfactoryDatabase.buildings[buildingClass];
+		if (!b || m <= 0) return;
+		const row = rows.get(buildingClass) ?? { c: buildingClass, name: BUILDING_NAME_FIXES[buildingClass] ?? b.displayName, icon: iconUrl(b.icon), count: 0, power: 0, uses: [] };
+		row.count += m;
+		row.power += power;
+		const u = row.uses.find((x) => x.name === use);
+		if (u) u.count += m;
+		else row.uses.push({ name: use, count: m });
+		rows.set(buildingClass, row);
+	};
+	for (const page of appJson?.pages ?? []) {
+		for (const node of Object.values(page.nodes ?? {}) as Json[]) {
+			const p = node.properties;
+			if (p?.type !== "production") continue;
+			const d = p.details;
+			const m = Number(p.multiplier) || 0;
+			if (d?.type === "recipe") {
+				const r = satisfactoryDatabase.recipes[d.recipeClassName];
+				if (!r) continue;
+				const b = satisfactoryDatabase.buildings[r.producedIn];
+				add(r.producedIn, r.recipeDisplayName, m, r.customPowerConsumption ? r.customPowerConsumption.max * m : (b?.powerConsumption ?? 0) * m);
+			} else if (d?.type === "extraction") {
+				const b = satisfactoryDatabase.buildings[d.buildingClassName];
+				const part = satisfactoryDatabase.parts[d.partClassName]?.displayName ?? d.partClassName;
+				const purity = d.purityModifier === 0.5 ? " (impure)" : d.purityModifier === 2 ? " (pure)" : "";
+				add(d.buildingClassName, part + purity, m, (b?.powerConsumption ?? 0) * m);
+			} else if (d?.type === "power-production") {
+				const b = satisfactoryDatabase.buildings[d.powerBuildingClassName];
+				const fuel = satisfactoryDatabase.parts[d.fuelClassName]?.displayName ?? d.fuelClassName;
+				add(d.powerBuildingClassName, fuel, m, -(b?.powerProduction ?? 0) * m + (b?.powerConsumption ?? 0) * m);
+			}
+		}
+	}
+	for (const row of rows.values()) {
+		row.count = Math.round(row.count * 100) / 100;
+		row.power = Math.round(row.power * 10) / 10;
+		for (const u of row.uses) u.count = Math.round(u.count * 100) / 100;
+		row.uses.sort((a, b) => b.count - a.count);
+	}
+	return [...rows.values()].sort((a, b) => b.count - a.count);
+}
+
 /** Short summary of a save for comparing two versions. */
 export interface SaveSummary {
 	pages: { id: string; name: string; nodes: number; buildings: number }[];

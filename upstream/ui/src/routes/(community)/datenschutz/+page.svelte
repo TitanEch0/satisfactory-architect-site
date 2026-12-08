@@ -105,6 +105,26 @@
 		login, we store the secret key of your authenticator app encrypted, plus hashed one-time recovery codes; you can turn it off at any time.
 	</p>
 
+	<h2>Steam login</h2>
+	<p>
+		If you log in with Steam, Steam tells us only your public SteamID; we store it with your account to recognise you. Steam's own
+		privacy policy applies on Steam's login page. You can remove the link in your settings at any time.
+	</p>
+
+	<h2>Bot check (Cloudflare Turnstile)</h2>
+	<p>
+		The registration and "Forgot password" forms use Cloudflare Turnstile to tell people from bots. For this, your browser loads a
+		script from Cloudflare (challenges.cloudflare.com), which processes technical data such as your IP address and browser properties.
+		Turnstile sets no tracking cookies. Legal basis: our legitimate interest in protecting the site from abuse (Art. 6(1)(f) GDPR).
+		See Cloudflare's privacy policy at cloudflare.com/privacypolicy.
+	</p>
+
+	<h2>Trash, co-authors, subscriptions</h2>
+	<p>
+		Deleted factories stay in your trash for 30 days and are then removed for good. Co-authors you add can open and change your factory;
+		their username is shown on the factory page. If you subscribe to a factory, we store that to notify you about new versions.
+	</p>
+
 	<h2>App and offline use</h2>
 	<p>
 		If you install the site as an app, your browser keeps the program files and the item icons in its cache so the editor also works
@@ -216,6 +236,28 @@
 		Einreichungen zu Challenges sind öffentlich mit deinem Benutzernamen; Stimmen werden mit deinem Konto gespeichert, angezeigt werden nach der
 		Abstimmung nur die Summen. Schaltest du die Zwei-Faktor-Anmeldung ein, speichern wir den geheimen Schlüssel deiner Authenticator-App
 		verschlüsselt sowie gehashte Einmal-Wiederherstellungscodes; ausschalten kannst du sie jederzeit.
+	</p>
+
+	<h2>Anmeldung mit Steam</h2>
+	<p>
+		Meldest du dich mit Steam an, teilt Steam uns nur deine öffentliche SteamID mit; wir speichern sie mit deinem Konto, um dich
+		wiederzuerkennen. Auf der Anmeldeseite von Steam gilt die Datenschutzerklärung von Valve. Die Verknüpfung kannst du jederzeit in den
+		Einstellungen lösen.
+	</p>
+
+	<h2>Bot-Prüfung (Cloudflare Turnstile)</h2>
+	<p>
+		Die Formulare zur Registrierung und „Passwort vergessen“ nutzen Cloudflare Turnstile, um Menschen von Bots zu unterscheiden. Dabei lädt
+		dein Browser ein Skript von Cloudflare (challenges.cloudflare.com), das technische Daten wie IP-Adresse und Browsermerkmale verarbeitet.
+		Turnstile setzt keine Tracking-Cookies. Rechtsgrundlage ist unser berechtigtes Interesse, die Seite vor Missbrauch zu schützen
+		(Art. 6 Abs. 1 lit. f DSGVO). Siehe die Datenschutzerklärung von Cloudflare unter cloudflare.com/privacypolicy.
+	</p>
+
+	<h2>Papierkorb, Co-Autoren, Abos</h2>
+	<p>
+		Gelöschte Factories bleiben 30 Tage im Papierkorb und werden danach endgültig entfernt. Co-Autoren, die du hinzufügst, können deine
+		Factory öffnen und ändern; ihr Benutzername steht auf der Factory-Seite. Abonnierst du eine Factory, speichern wir das, um dich über neue
+		Versionen zu informieren.
 	</p>
 
 	<h2>App und Offline-Nutzung</h2>

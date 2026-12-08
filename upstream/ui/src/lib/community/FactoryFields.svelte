@@ -8,8 +8,10 @@
 		values: FactoryFieldValues;
 		/** Moderation removed it: it cannot be shared again */
 		removed?: boolean;
+		/** false for co-authors: only the creator decides who sees the factory */
+		canShare?: boolean;
 	}
-	let { values = $bindable(), removed = false }: Props = $props();
+	let { values = $bindable(), removed = false, canShare = true }: Props = $props();
 
 	const verified = $derived(session.user?.email_verified === true);
 
@@ -85,7 +87,7 @@
 	<span>{t("Sichtbarkeit")}</span>
 	<div class="visibility">
 		{#each visibilityOptions as opt (opt.value)}
-			{@const locked = opt.value !== "private" && (removed || (!verified && values.visibility !== opt.value))}
+			{@const locked = (!canShare && values.visibility !== opt.value) || (opt.value !== "private" && (removed || (!verified && values.visibility !== opt.value)))}
 			<label class="option" class:selected={values.visibility === opt.value} class:locked>
 				<input type="radio" name="visibility" value={opt.value} bind:group={values.visibility} disabled={locked} />
 				<span class="text">
@@ -95,7 +97,9 @@
 			</label>
 		{/each}
 	</div>
-	{#if removed}
+	{#if !canShare}
+		<span class="c-hint">{t("Die Sichtbarkeit legt der Ersteller fest.")}</span>
+	{:else if removed}
 		<span class="c-hint">{t("Von der Moderation entfernt – kann nicht erneut geteilt werden.")}</span>
 	{:else if !verified}
 		<span class="c-hint">{t("Bestätige zuerst deine E-Mail-Adresse (Link in der Registrierungs-Mail), um Factories zu teilen.")}</span>

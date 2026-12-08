@@ -21,6 +21,7 @@ export interface User {
 	/** per notification type: shown under 🔔 / in the weekly e-mail (missing = both on) */
 	notify_prefs?: Partial<Record<NotificationType, { bell: boolean; mail: boolean }>>;
 	two_factor?: boolean;
+	steam_linked?: boolean;
 }
 
 export type Permission =
@@ -40,7 +41,7 @@ export type Permission =
 	| "challenges.manage";
 
 /** editable site settings (admin panel → Einstellungen) */
-export type SettingKey = "collab_max_clients" | "collab_max_rooms" | "collab_max_rooms_per_user" | "revisions_keep" | "game_versions";
+export type SettingKey = "collab_max_clients" | "collab_max_rooms" | "collab_max_rooms_per_user" | "revisions_keep" | "game_versions" | "comment_blocklist" | "new_account_comments";
 export type SiteSetting =
 	| { type: "int"; value: number; default: number; min: number; max: number }
 	| { type: "list"; value: string; default: string; max_items: number; max_length: number };
@@ -119,7 +120,18 @@ export interface FactoryMeta {
 	/** recommended by the team */
 	featured: boolean;
 	featured_note: string;
+	/** detail view: owner or co-author (may open and save) */
+	can_edit?: boolean;
+	coauthors?: string[];
+	changes?: { note: string; author: string | null; created_at: number }[];
+	updated_by?: string | null;
+	subscribed?: boolean;
+	/** trash only */
+	deleted_at?: number;
+	purge_at?: number;
 }
+
+export type ReportCategory = "spam" | "abuse" | "copyright" | "other";
 
 export interface FactoryStats {
 	v: number;
@@ -132,7 +144,7 @@ export interface FactoryStats {
 	alts?: string[];
 }
 
-export type NotificationType = "comment" | "reply" | "mention" | "rating" | "follow" | "derivative" | "invite" | "featured" | "challenge";
+export type NotificationType = "comment" | "reply" | "mention" | "rating" | "follow" | "derivative" | "invite" | "featured" | "challenge" | "coauthor" | "update";
 
 export interface Notification {
 	id: number;
@@ -209,6 +221,8 @@ export interface Revision {
 	/** when this state was saved */
 	saved_at: number;
 	created_at: number;
+	/** change note of this state */
+	note?: string | null;
 }
 
 export interface FollowInfo {
@@ -244,6 +258,8 @@ export interface FactoryInput {
 	/** restoring an older version: the current state always goes into the history */
 	restore?: boolean;
 	stats?: FactoryStats;
+	/** what changed (only with data) */
+	note?: string;
 }
 
 /** Editable fields of a factory, as used by the forms */
@@ -338,14 +354,14 @@ function qs(params: Record<string, string | number | undefined | null>): string 
 }
 
 export const api = {
-	me: () => request<{ user: User | null; maps: Record<string, string>; registration_open: boolean; lang: string; collab_url: string | null; collab_max_clients?: number; tags?: Record<string, string>; game_versions?: string[]; feed_unread?: number; notifications_unread?: number }>("GET", "/me"),
-	register: (username: string, email: string, password: string, accept_privacy: boolean) =>
-		request<{ user: User }>("POST", "/auth/register", { username, email, password, accept_privacy }),
+	me: () => request<{ user: User | null; maps: Record<string, string>; registration_open: boolean; lang: string; collab_url: string | null; collab_max_clients?: number; tags?: Record<string, string>; game_versions?: string[]; feed_unread?: number; notifications_unread?: number; turnstile_sitekey?: string | null }>("GET", "/me"),
+	register: (username: string, email: string, password: string, accept_privacy: boolean, turnstile?: string) =>
+		request<{ user: User }>("POST", "/auth/register", { username, email, password, accept_privacy, turnstile }),
 	login: (login: string, password: string) => request<{ user?: User; two_factor?: boolean; ticket?: string }>("POST", "/auth/login", { login, password }),
 	logout: () => request<{ ok: true }>("POST", "/auth/logout", {}),
 	verify: (token: string) => request<{ ok: true }>("POST", "/auth/verify", { token }),
 	resendVerification: () => request<{ ok: true }>("POST", "/auth/resend-verification", {}),
-	forgot: (email: string) => request<{ ok: true }>("POST", "/auth/forgot", { email }),
+	forgot: (email: string, turnstile?: string) => request<{ ok: true }>("POST", "/auth/forgot", { email, turnstile }),
 	reset: (token: string, password: string) => request<{ ok: true; login_required?: boolean }>("POST", "/auth/reset", { token, password }),
 
 	updateProfileSettings: (input: { digest_weekly?: boolean }) => request<{ user: User }>("PATCH", "/account", input),
@@ -354,13 +370,24 @@ export const api = {
 	changePassword: (current: string, password: string) => request<{ ok: true }>("POST", "/account/password", { current, password }),
 	deleteAccount: (password: string) => request<{ ok: true }>("POST", "/account/delete", { password }),
 
-	myFactories: () => request<{ factories: FactoryMeta[] }>("GET", "/factories/mine"),
+	myFactories: () => request<{ factories: FactoryMeta[]; coauthored: FactoryMeta[] }>("GET", "/factories/mine"),
+	trash: () => request<{ factories: FactoryMeta[]; days: number }>("GET", "/factories/trash"),
+	restoreFactory: (id: string) => request<{ factory: FactoryMeta }>("POST", `/factories/${id}/restore`, {}),
+	purgeFactory: (id: string) => request<{ ok: true }>("DELETE", `/factories/${id}/purge`),
+	coauthors: (id: string) => request<{ coauthors: string[]; owner: string }>("GET", `/factories/${id}/coauthors`),
+	addCoauthor: (id: string, username: string) => request<{ coauthors: string[] }>("POST", `/factories/${id}/coauthors`, { username }),
+	removeCoauthor: (id: string, username: string) => request<{ coauthors: string[] }>("DELETE", `/factories/${id}/coauthors/${encodeURIComponent(username)}`),
+	subscribe: (id: string) => request<{ subscribed: boolean }>("PUT", `/factories/${id}/subscribe`, {}),
+	unsubscribe: (id: string) => request<{ subscribed: boolean }>("DELETE", `/factories/${id}/subscribe`),
+	leaderboard: (month?: string) => request<{ month: string; factories: (FactoryMeta & { score: number })[]; creators: { username: string; score: number; shared: number; wins: number }[] }>("GET", `/leaderboard${qs({ month })}`),
+	steamRegister: (input: { ticket: string; username: string; email: string; accept_privacy: boolean; turnstile?: string }) => request<{ user: User }>("POST", "/auth/steam/register", input),
+	steamUnlink: () => request<{ user: User }>("POST", "/account/steam/unlink", {}),
 	createFactory: (input: FactoryInput) => request<{ factory: FactoryMeta }>("POST", "/factories", input),
 	getFactory: (id: string) => request<{ factory: FactoryMeta }>("GET", `/factories/${id}`),
 	getFactoryData: (id: string, open = false) => request<any>("GET", `/factories/${id}/data${open ? "?open=1" : ""}`),
 	updateFactory: (id: string, input: FactoryInput) => request<{ factory: FactoryMeta }>("PUT", `/factories/${id}`, input),
 	deleteFactory: (id: string) => request<{ ok: true }>("DELETE", `/factories/${id}`),
-	reportFactory: (id: string, reason: string) => request<{ ok: true }>("POST", `/factories/${id}/report`, { reason }),
+	reportFactory: (id: string, reason: string, category: ReportCategory = "other") => request<{ ok: true }>("POST", `/factories/${id}/report`, { reason, category }),
 	rateFactory: (id: string, stars: number) => request<RatingSummary>("PUT", `/factories/${id}/rating`, { stars }),
 	unrateFactory: (id: string) => request<RatingSummary>("DELETE", `/factories/${id}/rating`),
 	factoryRatings: (id: string) => request<{ ratings: { user_id: number; username: string; stars: number; updated_at: number }[] }>("GET", `/factories/${id}/ratings`),
@@ -407,7 +434,7 @@ export const api = {
 	addComment: (id: string, body: string, parentId?: number) => request<{ comment: Comment }>("POST", `/factories/${id}/comments`, { body, ...(parentId ? { parent_id: parentId } : {}) }),
 	editComment: (commentId: number, body: string) => request<{ comment: Comment }>("PUT", `/comments/${commentId}`, { body }),
 	deleteComment: (commentId: number) => request<{ ok: true }>("DELETE", `/comments/${commentId}`),
-	reportComment: (commentId: number, reason: string) => request<{ ok: true }>("POST", `/comments/${commentId}/report`, { reason }),
+	reportComment: (commentId: number, reason: string, category: ReportCategory = "other") => request<{ ok: true }>("POST", `/comments/${commentId}/report`, { reason, category }),
 	revisions: (id: string) => request<{ revisions: Revision[]; keep: number }>("GET", `/factories/${id}/revisions`),
 	revisionData: (id: string, revisionId: number) => request<any>("GET", `/factories/${id}/revisions/${revisionId}/data`),
 	/** ZIP download (plain link, the browser saves it) */
@@ -421,7 +448,7 @@ export const api = {
 		removeFactory: (id: string, reason: string) => request<{ ok: true }>("POST", `/admin/factories/${id}/remove`, { reason }),
 		restoreFactory: (id: string) => request<{ ok: true }>("POST", `/admin/factories/${id}/restore`, {}),
 		deleteFactory: (id: string) => request<{ ok: true }>("DELETE", `/admin/factories/${id}`),
-		reports: (status: "open" | "all") => request<{ reports: AdminReport[] }>("GET", `/admin/reports${qs({ status })}`),
+		reports: (status: "open" | "all", category = "") => request<{ reports: AdminReport[] }>("GET", `/admin/reports${qs({ status, category })}`),
 		resolveReport: (id: number) => request<{ ok: true }>("POST", `/admin/reports/${id}/resolve`, {}),
 		users: (q: string) => request<{ users: AdminUser[] }>("GET", `/admin/users${qs({ q })}`),
 		banUser: (id: number, reason: string) => request<{ ok: true }>("POST", `/admin/users/${id}/ban`, { reason }),
@@ -456,6 +483,7 @@ export interface AdminReport {
 	factory_removed: boolean;
 	owner: string;
 	reporter: string | null;
+	category: ReportCategory;
 	/** reports about a comment */
 	comment_id: number | null;
 	comment_body: string | null;

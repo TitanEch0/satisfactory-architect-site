@@ -18,6 +18,8 @@ class Session {
 	/** factories shared by followed users since the feed was opened last */
 	feedUnread = $state(0);
 	notificationsUnread = $state(0);
+	/** Cloudflare Turnstile site key (registration, password reset); null = not set up */
+	turnstileSitekey: string | null = $state(null);
 	loaded = $state(false);
 	private pending: Promise<void> | null = null;
 
@@ -35,6 +37,7 @@ class Session {
 				this.gameVersions = res.game_versions ?? [];
 				this.feedUnread = res.feed_unread ?? 0;
 				this.notificationsUnread = res.notifications_unread ?? 0;
+				this.turnstileSitekey = res.turnstile_sitekey ?? null;
 			})
 			.catch((e) => {
 				console.error("Could not load session", e);

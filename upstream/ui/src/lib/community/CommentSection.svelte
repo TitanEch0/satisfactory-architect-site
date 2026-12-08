@@ -4,6 +4,7 @@
 	import { api, formatDate, type Comment } from "./api";
 	import { session } from "./session.svelte";
 	import { t, tn } from "./i18n.svelte";
+	import type { ReportCategory } from "./api";
 
 	interface Props {
 		factoryId: string;
@@ -22,6 +23,7 @@
 	let editText = $state("");
 	let reportingId: number | null = $state(null);
 	let reportReason = $state("");
+	let reportCategory: ReportCategory = $state("other");
 
 	onMount(load);
 
@@ -118,7 +120,7 @@
 
 	const report = (c: Comment) => guarded(async () => {
 		if (!reportReason.trim()) return;
-		await api.reportComment(c.id, reportReason.trim());
+		await api.reportComment(c.id, reportReason.trim(), reportCategory);
 		reportingId = null;
 		reportReason = "";
 		notice = t("Danke! Die Meldung wurde an die Moderation weitergeleitet.");
@@ -169,6 +171,12 @@
 					{/if}
 					{#if reportingId === c.id}
 						<form class="report" onsubmit={(e) => { e.preventDefault(); report(c); }}>
+							<select class="c-input cat" bind:value={reportCategory} aria-label={t("Grund")}>
+								<option value="spam">{t("Spam oder Werbung")}</option>
+								<option value="abuse">{t("Beleidigend oder unangemessen")}</option>
+								<option value="copyright">{t("Ohne Erlaubnis kopiert")}</option>
+								<option value="other">{t("Sonstiges")}</option>
+							</select>
 							<input class="c-input" maxlength="1000" bind:value={reportReason} placeholder={t("Warum meldest du diesen Kommentar?")} />
 							<button type="button" class="c-btn small" onclick={() => (reportingId = null)}>{t("Abbrechen")}</button>
 							<button type="submit" class="c-btn small danger" disabled={busy || !reportReason.trim()}>{t("Melden")}</button>

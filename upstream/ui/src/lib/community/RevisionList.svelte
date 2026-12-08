@@ -119,6 +119,7 @@
 			{#each revisions as r (r.id)}
 				<li>
 					<span class="when">{formatDate(r.saved_at, true)}</span>
+					{#if r.note}<span class="note">„{r.note}“</span>{/if}
 					<span class="c-muted">{tn(r.page_count, "{n} Seite", "{n} Seiten")}, {tn(r.building_count, "1 Gebäude", "{n} Gebäude")}</span>
 					<span class="spacer"></span>
 					<button class="c-btn small" class:primary={compareA?.id === r.id} onclick={() => startCompare(r)}>{t("Vergleichen")}</button>
@@ -170,6 +171,10 @@
 			width: auto;
 			margin-left: 6px;
 		}
+	}
+	.note {
+		font-style: italic;
+		opacity: 0.85;
 	}
 	.when {
 		font-weight: 600;

@@ -33,7 +33,7 @@ function own_factory(string $pid): array
 {
     $u = require_user();
     $f = find_factory($pid);
-    if ((int) $f['user_id'] !== (int) $u['id']) {
+    if (!can_edit($f, $u)) {
         fail(403, 'Das ist nicht deine Factory.');
     }
     return $f;
@@ -42,8 +42,12 @@ function own_factory(string $pid): array
 function h_revisions(string $pid): never
 {
     $f = own_factory($pid);
-    $rows = q('SELECT id, data_size, page_count, building_count, saved_at, created_at FROM factory_revisions WHERE factory_id = ? ORDER BY id DESC', [$f['id']])->fetchAll();
-    json_out(['revisions' => array_map(fn ($r) => array_map('intval', $r), $rows), 'keep' => (int) setting('revisions_keep')]);
+    $rows = q('SELECT r.id, r.data_size, r.page_count, r.building_count, r.saved_at, r.created_at,
+            (SELECT c.note FROM factory_changes c WHERE c.factory_id = r.factory_id AND c.created_at = r.saved_at ORDER BY c.id DESC LIMIT 1) AS note
+        FROM factory_revisions r WHERE r.factory_id = ? ORDER BY r.id DESC', [$f['id']])->fetchAll();
+    json_out(['revisions' => array_map(fn ($r) => ['id' => (int) $r['id'], 'data_size' => (int) $r['data_size'], 'page_count' => (int) $r['page_count'],
+        'building_count' => (int) $r['building_count'], 'saved_at' => (int) $r['saved_at'], 'created_at' => (int) $r['created_at'], 'note' => $r['note']], $rows),
+        'keep' => (int) setting('revisions_keep')]);
 }
 
 function h_revision_data(string $pid, string $rid): never
@@ -133,6 +137,7 @@ function h_comment_create(string $pid): never
         fail(403, 'Bitte bestätige zuerst deine E-Mail-Adresse, um zu kommentieren.', ['code' => 'email_unverified']);
     }
     $body = comment_body();
+    comment_spam_check($u, $body);
     rate_limit('comment:' . $u['id'], 20, 3600);
     // replies: one level, always to a top-level comment of the same factory
     $parent = null;
@@ -206,7 +211,7 @@ function h_comment_report(string $id): never
     if (row('SELECT 1 FROM reports WHERE comment_id = ? AND reporter_id = ? AND resolved_at IS NULL', [$c['id'], $u['id']])) {
         fail(409, 'Du hast diesen Kommentar bereits gemeldet.');
     }
-    q('INSERT INTO reports (factory_id, comment_id, reporter_id, reason, created_at) VALUES (?, ?, ?, ?, ?)', [$c['factory_id'], $c['id'], $u['id'], $reason, time()]);
+    q('INSERT INTO reports (factory_id, comment_id, reporter_id, reason, created_at, category) VALUES (?, ?, ?, ?, ?, ?)', [$c['factory_id'], $c['id'], $u['id'], $reason, time(), report_category()]);
     json_out(['ok' => true]);
 }
 

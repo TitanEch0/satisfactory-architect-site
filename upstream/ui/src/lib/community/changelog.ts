@@ -28,6 +28,23 @@ export const BASE = {
 
 export const CHANGELOG: ChangelogEntry[] = [
 	{
+		id: 11,
+		date: "2026-12-08",
+		title: { de: "Papierkorb, Co-Autoren, Bauliste, Bestenliste und Steam-Login", en: "Trash, co-authors, building list, leaderboard and Steam login" },
+		items: [
+			{ de: "Papierkorb: Gelöschte Factories lassen sich 30 Tage lang wiederherstellen.", en: "Trash: deleted factories can be restored for 30 days." },
+			{ de: "Co-Autoren: Leute, denen du folgst oder die dir folgen, können deine Factory öffnen und speichern – auch ohne gemeinsame Sitzung.", en: "Co-authors: people you follow or who follow you can open and save your factory – even without a shared session." },
+			{ de: "Factories abonnieren: Benachrichtigung, wenn der Ersteller eine neue Version speichert.", en: "Subscribe to factories: get notified when the creator saves a new version." },
+			{ de: "Änderungsnotizen beim Speichern – sichtbar im Versionsverlauf, auf der Factory-Seite und bei Abonnenten.", en: "Change notes when saving – shown in the version history, on the factory page and to subscribers." },
+			{ de: "Bauliste: alle Gebäude mit Anzahl zum Abhaken, auch zum Drucken oder als PDF.", en: "Building list: all buildings with counts to tick off, also for printing or as a PDF." },
+			{ de: "Einführungstour im Editor (jederzeit über „?“ unten rechts).", en: "Introduction tour in the editor (any time with \"?\" bottom right)." },
+			{ de: "Bestenliste: Top-Ersteller und beliebteste Factories des Monats.", en: "Leaderboard: top creators and most popular factories of the month." },
+			{ de: "Mit Steam anmelden oder registrieren; bestehende Konten verknüpfen Steam in den Einstellungen.", en: "Log in or sign up with Steam; existing accounts link Steam in the settings." },
+			{ de: "Spam-Schutz: Bot-Prüfung bei Registrierung und „Passwort vergessen“, gesperrte Wörter in Kommentaren, Limit für neue Konten.", en: "Spam protection: bot check on sign-up and \"Forgot password\", blocked words in comments, a limit for new accounts." },
+			{ de: "Meldungen mit Grund (Spam, beleidigend, kopiert, Sonstiges); die Moderation filtert danach.", en: "Reports with a reason (spam, abusive, copied, other); the moderators can filter by it." },
+		],
+	},
+	{
 		id: 10,
 		date: "2026-12-08",
 		title: { de: "Alternativrezepte, Challenges, Zwei-Faktor-Anmeldung und mehr", en: "Alternate recipes, challenges, two-factor login and more" },

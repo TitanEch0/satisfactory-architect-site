@@ -37,6 +37,8 @@
 			case "derivative": return t("{name} hat „{title}“ geteilt – basiert auf deiner Factory", { name: actor, title });
 			case "invite": return title ? t("{name} lädt dich zur gemeinsamen Sitzung „{title}“ ein", { name: actor, title }) : t("{name} lädt dich zu einer gemeinsamen Sitzung ein", { name: actor });
 			case "featured": return t("„{title}“ wird jetzt vom Team empfohlen", { title });
+			case "coauthor": return t("{name} hat dich zum Co-Autor von „{title}“ gemacht", { name: actor, title });
+			case "update": return t("{name} hat „{title}“ aktualisiert", { name: actor, title });
 			case "reply": return t("{name} hat auf deinen Kommentar zu „{title}“ geantwortet", { name: actor, title });
 			case "mention": return t("{name} hat dich bei „{title}“ erwähnt", { name: actor, title });
 			case "challenge": return n.data.won
@@ -46,7 +48,7 @@
 		}
 	}
 
-	const icons: Record<string, string> = { comment: "💬", reply: "↩", mention: "@", rating: "★", follow: "👤", derivative: "↳", invite: "🤝", featured: "🏆", challenge: "🏁" };
+	const icons: Record<string, string> = { comment: "💬", reply: "↩", mention: "@", rating: "★", follow: "👤", derivative: "↳", invite: "🤝", featured: "🏆", challenge: "🏁", coauthor: "✍", update: "⟳" };
 
 	function expired(n: Notification): boolean {
 		return n.type === "invite" && !!n.data.expires_at && n.data.expires_at * 1000 < Date.now();
@@ -93,7 +95,7 @@
 						<span>{text(n)}</span>
 					{/if}
 					{#if (n.type === "comment" || n.type === "reply" || n.type === "mention") && n.data.excerpt}<div class="excerpt c-pre">„{n.data.excerpt}“</div>{/if}
-					{#if n.type === "featured" && n.data.note}<div class="excerpt">{n.data.note}</div>{/if}
+					{#if (n.type === "featured" || n.type === "update") && n.data.note}<div class="excerpt">{n.data.note}</div>{/if}
 					{#if n.type === "invite"}<div class="c-hint">{expired(n) ? t("Einladung abgelaufen") : t("Gilt 24 Stunden – öffnet den Editor in einem neuen Tab.")}</div>{/if}
 					<div class="c-muted when">{formatDate(n.created_at, true)}</div>
 				</div>

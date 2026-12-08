@@ -14,6 +14,8 @@
 		{ type: "invite", label: t("Einladungen zu Sitzungen") },
 		{ type: "featured", label: t("Empfehlungen durch das Team") },
 		{ type: "challenge", label: t("Challenge-Ergebnisse") },
+		{ type: "coauthor", label: t("Als Co-Autor hinzugefügt") },
+		{ type: "update", label: t("Updates abonnierter Factories") },
 	]);
 
 	const initial = () => {

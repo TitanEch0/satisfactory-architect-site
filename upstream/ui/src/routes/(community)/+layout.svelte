@@ -23,10 +23,61 @@
 	}
 
 	async function logout() {
+		menuOpen = false;
 		await session.logout();
 		goto("/factories");
 	}
+
+	// user menu (desktop) / full menu (mobile): closes on navigation, outside click and Escape
+	let menuOpen = $state(false);
+	let mobileOpen = $state(false);
+	$effect(() => {
+		void page.url.pathname;
+		menuOpen = false;
+		mobileOpen = false;
+	});
+	function onWindowClick(e: MouseEvent) {
+		const el = e.target as HTMLElement;
+		if (!el.closest(".user-menu")) menuOpen = false;
+		if (!el.closest(".mobile-nav") && !el.closest(".burger")) mobileOpen = false;
+	}
+	function onKey(e: KeyboardEvent) {
+		if (e.key === "Escape") {
+			menuOpen = false;
+			mobileOpen = false;
+		}
+	}
+
+	const changelogNew = $derived(changelogSeen.value < latestChangelogId);
+	const menuDot = $derived(changelogNew || session.feedUnread > 0);
+	const count = (n: number) => (n > 99 ? "99+" : String(n));
 </script>
+
+<svelte:window onclick={onWindowClick} onkeydown={onKey} />
+
+{#snippet mainLinks()}
+	<a href="/factories" class:active={active("/factories") || active("/f") || active("/ansehen") || active("/bauliste") || active("/sammlung")}>{t("Factories")}</a>
+	<a href="/challenges" class:active={active("/challenges")}>{t("Challenges")}</a>
+	<a href="/bestenliste" class:active={active("/bestenliste")}>{t("Bestenliste")}</a>
+{/snippet}
+
+{#snippet personalLinks()}
+	{#if session.user}
+		<a href="/konto" class:active={active("/konto")}>{t("Meine Factories")}</a>
+		<a href="/feed" class:active={active("/feed")}>{t("Feed")}{#if session.feedUnread > 0}<span class="badge">{count(session.feedUnread)}</span>{/if}</a>
+		<a href={`/u/${encodeURIComponent(session.user.username)}`}>{t("Mein Profil")}</a>
+		<a href="/konto?tab=settings">{t("Einstellungen")}</a>
+		{#if session.user.is_admin}<a href="/admin" class:active={active("/admin")}>{t("Admin")}</a>{/if}
+		<hr />
+	{/if}
+	<a href="/changelog" class:active={active("/changelog")}>{t("Changelog")}{#if changelogNew}<span class="dot" aria-label={t("neu")}></span>{/if}</a>
+	<button onclick={() => session.setLang(i18n.lang === "de" ? "en" : "de")}>{i18n.lang === "de" ? "English" : "Deutsch"}</button>
+	<button onclick={() => (darkTheme.value = !darkTheme.value)}>{darkTheme.value ? "☀ " + t("Helles Design") : "☾ " + t("Dunkles Design")}</button>
+	{#if session.user}
+		<hr />
+		<button onclick={logout}>{t("Abmelden")}</button>
+	{/if}
+{/snippet}
 
 <div class="community">
 	<header>
@@ -35,32 +86,52 @@
 				<img src="/favicon.png" alt="" width="26" height="26" />
 				<span>Satisfactory Architect</span>
 			</a>
-			<nav>
-				<a href="/" data-sveltekit-reload>{t("Editor")}</a>
-				<a href="/factories" class:active={active("/factories") || active("/f")}>{t("Community-Factories")}</a>
-				<a href="/challenges" class:active={active("/challenges")}>{t("Challenges")}</a>
-				{#if session.user}
-					<a href="/feed" class:active={active("/feed")} title={t("Neues von Leuten, denen du folgst")}>
-						{t("Feed")}{#if session.feedUnread > 0}<span class="badge">{session.feedUnread > 99 ? "99+" : session.feedUnread}</span>{/if}
-					</a>
-					<a href="/konto" class:active={active("/konto")}>{t("Meine Factories")}</a>
-					<a href="/benachrichtigungen" class="bell" class:active={active("/benachrichtigungen")} title={t("Benachrichtigungen")} aria-label={t("Benachrichtigungen")}>
-						🔔{#if session.notificationsUnread > 0}<span class="badge">{session.notificationsUnread > 99 ? "99+" : session.notificationsUnread}</span>{/if}
-					</a>
-					{#if session.user.is_admin}
-						<a href="/admin" class:active={active("/admin")}>{t("Admin")}</a>
-					{/if}
-					<button class="logout" onclick={logout} title="{t("Abmelden")} ({session.user.username})">{t("Abmelden")}</button>
-				{:else if session.loaded}
-					<a href={`/anmelden?next=${encodeURIComponent(page.url.pathname + page.url.search)}`} class:active={active("/anmelden")}>{t("Anmelden")}</a>
-				{/if}
-				<a href="/changelog" class="changelog" class:active={active("/changelog")} title={t("Was ist neu? Alle Änderungen gegenüber dem Original")}>
-					{t("Changelog")}{#if changelogSeen.value < latestChangelogId}<span class="dot" aria-label={t("neu")}></span>{/if}
-				</a>
-				<button class="lang" title={t("Sprache wechseln")} onclick={() => session.setLang(i18n.lang === "de" ? "en" : "de")}>{i18n.lang === "de" ? "EN" : "DE"}</button>
-				<button class="theme" title={t("Hell/Dunkel")} onclick={() => (darkTheme.value = !darkTheme.value)}>{darkTheme.value ? "☀" : "☾"}</button>
+			<nav class="main-nav" aria-label={t("Hauptnavigation")}>
+				{@render mainLinks()}
 			</nav>
+			<div class="actions">
+				<a class="c-btn small primary editor-btn" href="/" data-sveltekit-reload>{t("Editor öffnen")}</a>
+				{#if session.user}
+					<a href="/benachrichtigungen" class="icon-btn" class:active={active("/benachrichtigungen")} title={t("Benachrichtigungen")} aria-label={t("Benachrichtigungen")}>
+						🔔{#if session.notificationsUnread > 0}<span class="badge corner">{count(session.notificationsUnread)}</span>{/if}
+					</a>
+				{:else if session.loaded}
+					<a class="login" href={`/anmelden?next=${encodeURIComponent(page.url.pathname + page.url.search)}`} class:active={active("/anmelden")}>{t("Anmelden")}</a>
+				{/if}
+				<div class="user-menu">
+					<button class="menu-btn" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}>
+						{#if session.user}
+							<span class="avatar">{session.user.username.slice(0, 1).toUpperCase()}</span>
+							<span class="name">{session.user.username}</span>
+						{:else}
+							<span class="more">⋯</span>
+						{/if}
+						<span class="caret">▾</span>
+						{#if menuDot}<span class="dot corner-dot"></span>{/if}
+					</button>
+					{#if menuOpen}
+						<div class="dropdown" role="menu">
+							{@render personalLinks()}
+						</div>
+					{/if}
+				</div>
+				<button class="burger" aria-label={t("Menü")} aria-expanded={mobileOpen} onclick={() => (mobileOpen = !mobileOpen)}>
+					☰{#if menuDot || session.notificationsUnread > 0}<span class="dot corner-dot"></span>{/if}
+				</button>
+			</div>
 		</div>
+		{#if mobileOpen}
+			<nav class="mobile-nav" aria-label={t("Menü")}>
+				{@render mainLinks()}
+				<hr />
+				{#if session.user}
+					<a href="/benachrichtigungen">🔔 {t("Benachrichtigungen")}{#if session.notificationsUnread > 0}<span class="badge">{count(session.notificationsUnread)}</span>{/if}</a>
+				{:else if session.loaded}
+					<a href={`/anmelden?next=${encodeURIComponent(page.url.pathname + page.url.search)}`}>{t("Anmelden")}</a>
+				{/if}
+				{@render personalLinks()}
+			</nav>
+		{/if}
 	</header>
 
 	<main>
@@ -124,10 +195,8 @@
 	.inner {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
+		gap: 20px;
 		min-height: 56px;
-		flex-wrap: wrap;
 	}
 	.brand {
 		display: flex;
@@ -137,26 +206,164 @@
 		font-size: 1.1em;
 		color: var(--text);
 		text-decoration: none;
+		white-space: nowrap;
 	}
-	nav {
+	.main-nav {
 		display: flex;
 		align-items: center;
-		gap: 4px;
-		flex-wrap: wrap;
-
-		a, button {
-			padding: 6px 10px;
-			border-radius: var(--rounded-border-radius);
-			color: var(--text);
-			text-decoration: none;
-
-			&:hover {
-				background-color: var(--background-200);
+		gap: 2px;
+		flex: 1;
+	}
+	.main-nav a,
+	.mobile-nav a,
+	.mobile-nav button,
+	.dropdown a,
+	.dropdown button,
+	.login,
+	.icon-btn {
+		padding: 6px 10px;
+		border-radius: var(--rounded-border-radius);
+		color: var(--text);
+		text-decoration: none;
+		white-space: nowrap;
+		&:hover {
+			background-color: var(--background-200);
+		}
+		&.active {
+			color: var(--primary) !important;
+			font-weight: 600;
+		}
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin-left: auto;
+	}
+	.editor-btn {
+		margin-right: 4px;
+	}
+	.icon-btn {
+		position: relative;
+		font-size: 1.05em;
+	}
+	.badge.corner {
+		position: absolute;
+		top: -2px;
+		right: -4px;
+		margin: 0;
+		min-width: 17px;
+		line-height: 17px;
+		font-size: 0.68em;
+	}
+	.user-menu {
+		position: relative;
+	}
+	.menu-btn {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 4px 8px 4px 4px;
+		border-radius: 999px;
+		border: 1px solid var(--background-200);
+		color: var(--text);
+		&:hover {
+			background-color: var(--background-200);
+		}
+		.more {
+			padding: 0 4px 0 8px;
+			font-weight: 700;
+		}
+		.caret {
+			font-size: 0.75em;
+			opacity: 0.7;
+		}
+	}
+	.avatar {
+		width: 26px;
+		height: 26px;
+		border-radius: 50%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-weight: 700;
+		font-size: 0.85em;
+		background-color: var(--primary);
+		color: var(--button-primary-text-color);
+	}
+	.name {
+		max-width: 140px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.corner-dot {
+		position: absolute;
+		top: 0;
+		right: 0;
+		margin: 0;
+	}
+	.dropdown {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 6px);
+		min-width: 220px;
+		display: flex;
+		flex-direction: column;
+		padding: 6px;
+		border-radius: var(--rounded-border-radius-big);
+		border: 1px solid var(--background-200);
+		background-color: var(--background-100);
+		box-shadow: var(--shadow-medium);
+		z-index: 20;
+		a,
+		button {
+			text-align: left;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+		}
+	}
+	hr {
+		border: none;
+		border-top: 1px solid var(--background-200);
+		margin: 4px 0;
+	}
+	.burger {
+		display: none;
+		position: relative;
+		padding: 6px 10px;
+		font-size: 1.2em;
+		color: var(--text);
+	}
+	.mobile-nav {
+		display: none;
+	}
+	@media (max-width: 820px) {
+		.main-nav,
+		.user-menu,
+		.icon-btn,
+		.login {
+			display: none;
+		}
+		.burger {
+			display: block;
+		}
+		.mobile-nav {
+			display: flex;
+			flex-direction: column;
+			padding: 8px 20px 14px;
+			border-top: 1px solid var(--background-200);
+			a,
+			button {
+				text-align: left;
 			}
-			&.active {
-				color: var(--primary) !important;
-				font-weight: 600;
-			}
+		}
+	}
+	@media (max-width: 480px) {
+		.brand span {
+			display: none;
 		}
 	}
 	main {

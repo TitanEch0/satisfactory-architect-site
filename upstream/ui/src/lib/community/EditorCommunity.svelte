@@ -12,6 +12,7 @@
 	import { collabAuth } from "./collab.svelte";
 	import { editorTabs } from "./tabs.svelte";
 	import ChatPanel from "./ChatPanel.svelte";
+	import EditorTour from "./EditorTour.svelte";
 
 	interface Props {
 		app: AppState;
@@ -62,7 +63,8 @@
 			const meta = (await api.getFactory(id)).factory;
 			if (openId) {
 				// own factory that is already open: just switch to its tab (keeps unsaved changes there)
-				const existing = meta.is_owner ? editorTabs.findByFactory(meta.id) : undefined;
+				const editable = meta.is_owner || meta.can_edit === true;
+				const existing = editable ? editorTabs.findByFactory(meta.id) : undefined;
 				if (editorTabs.inCollaboration(app)) {
 					editorUi.toast(t("Während einer gemeinsamen Sitzung kannst du keine Tabs wechseln. Verlasse zuerst die Sitzung."), "error", 7000);
 					return;
@@ -74,11 +76,11 @@
 				}
 				const data = await api.getFactoryData(id, true);
 				data.name = meta.title;
-				const link = meta.is_owner && session.user ? { id: meta.id, title: meta.title, userId: session.user.id } : null;
+				const link = editable && session.user ? { id: meta.id, title: meta.title, userId: session.user.id } : null;
 				// a copy of someone else's public factory remembers its origin ("Basiert auf …" when saved)
-				const basedOn = !meta.is_owner && meta.visibility === "public" ? { id: meta.id, title: meta.title } : null;
+				const basedOn = !editable && meta.visibility === "public" ? { id: meta.id, title: meta.title } : null;
 				await editorTabs.open(app, { json: data, title: meta.title, link, saved: !!link, basedOn });
-				editorUi.toast(meta.is_owner ? t("„{title}“ in neuem Tab geöffnet", { title: meta.title }) : t("Kopie von „{title}“ in neuem Tab geöffnet – speichere sie in deinem Profil, um sie zu behalten", { title: meta.title }), "info", 6000);
+				editorUi.toast(editable ? t("„{title}“ in neuem Tab geöffnet", { title: meta.title }) : t("Kopie von „{title}“ in neuem Tab geöffnet – speichere sie in deinem Profil, um sie zu behalten", { title: meta.title }), "info", 6000);
 			} else {
 				const data = await api.getFactoryData(id, true);
 				const pages = app.insertPagesFromJSON(data, "external");
@@ -107,6 +109,7 @@
 <svelte:window onkeydown={onKeyDown} />
 
 <ChatPanel {app} />
+<EditorTour />
 
 {#if editorUi.dialog}
 	<FactoryDialog {app} mode={editorUi.dialog} />

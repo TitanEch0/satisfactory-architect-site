@@ -51,7 +51,9 @@ function config(): array
         $file = APP_ROOT . '/config.php';
         // optional config.collab.php (collab_url, collab_secret): kept apart so config.php with the mail password stays untouched
         $collab = APP_ROOT . '/config.collab.php';
-        $cfg = (is_file($collab) ? require $collab : []) + (is_file($file) ? require $file : []) + [
+        // optional config.turnstile.php (turnstile_sitekey, turnstile_secret, turnstile_hostnames): bot check on registration
+        $turnstile = APP_ROOT . '/config.turnstile.php';
+        $cfg = (is_file($turnstile) ? require $turnstile : []) + (is_file($collab) ? require $collab : []) + (is_file($file) ? require $file : []) + [
             'site_url' => 'https://satisfactory.example.com',
             'site_name' => 'Satisfactory Architect',
             'mail_from' => 'noreply@example.com',
@@ -386,6 +388,43 @@ function migrate(PDO $pdo): void
             UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'challenges.manage')
                 WHERE name = 'Administrator' AND json_valid(permissions);
         SQL,
+        // trash, co-authors, update subscriptions, change notes, Steam login, report categories
+        9 => <<<SQL
+            ALTER TABLE factories ADD COLUMN deleted_at INTEGER;
+            ALTER TABLE factories ADD COLUMN deleted_visibility TEXT;
+            ALTER TABLE factories ADD COLUMN updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+            CREATE INDEX factories_deleted ON factories(deleted_at);
+            CREATE TABLE factory_coauthors (
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                added_at INTEGER NOT NULL,
+                PRIMARY KEY (factory_id, user_id)
+            );
+            CREATE INDEX factory_coauthors_user ON factory_coauthors(user_id);
+            CREATE TABLE factory_subscriptions (
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                created_at INTEGER NOT NULL,
+                PRIMARY KEY (user_id, factory_id)
+            );
+            CREATE INDEX factory_subscriptions_factory ON factory_subscriptions(factory_id);
+            CREATE TABLE factory_changes (
+                id INTEGER PRIMARY KEY,
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                note TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+            CREATE INDEX factory_changes_factory ON factory_changes(factory_id, created_at);
+            ALTER TABLE users ADD COLUMN steam_id TEXT;
+            CREATE UNIQUE INDEX users_steam ON users(steam_id);
+            CREATE TABLE steam_pending (
+                token_hash TEXT PRIMARY KEY,
+                steam_id TEXT NOT NULL,
+                expires_at INTEGER NOT NULL
+            );
+            ALTER TABLE reports ADD COLUMN category TEXT NOT NULL DEFAULT 'other';
+        SQL,
     ];
     foreach ($steps as $v => $sql) {
         if ($version < $v) {
@@ -423,6 +462,8 @@ const SETTINGS = [
     'collab_max_rooms_per_user' => ['int', 3, 1, 50],
     'revisions_keep'            => ['int', 20, 1, 100],
     'game_versions'             => ['list', '1.1, 1.0', 20, 20],
+    'comment_blocklist'         => ['list', '', 300, 40],
+    'new_account_comments'      => ['int', 5, 1, 100],
 ];
 
 function setting(string $key): int|string
@@ -683,6 +724,7 @@ function user_self(array $u): array
         'alt_recipes' => json_decode($u['alt_recipes_json'] ?? '[]', true) ?: [],
         'notify_prefs' => (object) (json_decode($u['notify_prefs_json'] ?? '{}', true) ?: []),
         'two_factor' => !empty($u['totp_enabled_at']),
+        'steam_linked' => !empty($u['steam_id']),
     ];
 }
 

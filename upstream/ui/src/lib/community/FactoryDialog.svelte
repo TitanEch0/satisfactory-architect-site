@@ -27,6 +27,7 @@
 	});
 	const basedOn = $derived(editorTabs.active?.basedOn ?? null);
 	let existing: FactoryMeta | null = $state(null);
+	let note = $state("");
 	let loading = $state(true);
 	let busy = $state(false);
 	let error = $state("");
@@ -69,6 +70,12 @@
 			const input = { ...fieldsToInput(values), data, ...(await factoryExtras(data, values.title)) };
 			if (existing && existing.removed) {
 				delete input.visibility;
+			}
+			if (existing && !existing.is_owner) {
+				delete input.visibility;   // co-author: sharing stays with the creator
+			}
+			if (existing && !asNew && note.trim()) {
+				(input as { note?: string }).note = note.trim();
 			}
 			const res = existing && !asNew
 				? await api.updateFactory(existing.id, input)
@@ -166,7 +173,13 @@
 				{/if}
 				{#if error}<div class="c-error">{error}</div>{/if}
 				<form onsubmit={(e) => { e.preventDefault(); submit(false); }}>
-					<FactoryFields bind:values removed={existing?.removed ?? false} />
+					<FactoryFields bind:values removed={existing?.removed ?? false} canShare={!existing || existing.is_owner} />
+					{#if existing}
+						<label class="c-field">
+							<span>{t("Was hast du geändert?")} <span class="c-muted">({t("optional, erscheint im Versionsverlauf und bei Abonnenten")})</span></span>
+							<input type="text" maxlength="300" bind:value={note} placeholder={t("z. B. Strom auf Kohle umgestellt")} />
+						</label>
+					{/if}
 					<div class="c-actions">
 						<button type="button" class="c-btn" onclick={close}>{t("Abbrechen")}</button>
 						{#if existing}

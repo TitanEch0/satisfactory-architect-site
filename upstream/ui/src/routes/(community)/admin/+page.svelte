@@ -39,6 +39,8 @@
 	let fPages = $state(1);
 
 	let rStatus: "open" | "all" = $state("open");
+	let rCategory = $state("");
+	const categoryLabels = $derived<Record<string, string>>({ spam: t("Spam oder Werbung"), abuse: t("Beleidigend oder unangemessen"), copyright: t("Ohne Erlaubnis kopiert"), other: t("Sonstiges") });
 	let reports: AdminReport[] = $state([]);
 
 	let uQuery = $state("");
@@ -66,6 +68,14 @@
 			fields: [
 				{ key: "game_versions", label: t("Spielversionen zur Auswahl"), hint: t("Kommagetrennt, neueste zuerst – die erste ist beim Speichern vorausgewählt. Factories behalten ihre Version, auch wenn sie hier entfernt wird.") },
 				{ key: "revisions_keep", label: t("Gespeicherte Versionen pro Factory"), hint: t("So viele ältere Stände bleiben je Factory erhalten (höchstens einer alle 10 Minuten).") },
+			],
+		},
+		{
+			title: t("Spam-Schutz"),
+			note: t("Registrierung und „Passwort vergessen“ sind zusätzlich durch Cloudflare Turnstile geschützt, sobald es eingerichtet ist."),
+			fields: [
+				{ key: "comment_blocklist", label: t("Gesperrte Wörter in Kommentaren"), hint: t("Kommagetrennt; Kommentare mit einem dieser Wörter werden abgelehnt (ganzes Wort, Groß-/Kleinschreibung egal).") },
+				{ key: "new_account_comments", label: t("Kommentare pro Stunde für neue Konten"), hint: t("Gilt in den ersten 24 Stunden nach der Registrierung.") },
 			],
 		},
 	]);
@@ -189,7 +199,7 @@
 	});
 
 	const loadReports = () => guarded(async () => {
-		reports = (await api.admin.reports(rStatus)).reports;
+		reports = (await api.admin.reports(rStatus, rCategory)).reports;
 	});
 
 	const loadUsers = () => guarded(async () => {
@@ -479,6 +489,10 @@
 		<p class="c-hint">{t("„Entfernen“ blendet eine Factory aus der Community aus (der Ersteller sieht den Grund und behält sie privat, kann sie aber nicht erneut teilen). „Löschen“ entfernt sie endgültig.")}</p>
 	{:else if tab === "reports"}
 		<div class="filters">
+			<select class="c-input" bind:value={rCategory} onchange={loadReports}>
+				<option value="">{t("Alle Gründe")}</option>
+				{#each Object.entries(categoryLabels) as [key, label] (key)}<option value={key}>{label}</option>{/each}
+			</select>
 			<select class="c-input" bind:value={rStatus} onchange={loadReports}>
 				<option value="open">{t("Offen")}</option>
 				<option value="all">{t("Alle")}</option>
@@ -500,7 +514,7 @@
 									</div>
 								{/if}
 							</td>
-							<td class="c-pre">{r.reason}</td>
+							<td class="c-pre"><span class="c-chip">{categoryLabels[r.category] ?? r.category}</span> {r.reason}</td>
 							<td>{r.reporter ?? "–"}</td>
 							<td>{formatDate(r.created_at, true)}</td>
 							<td class="row-actions">

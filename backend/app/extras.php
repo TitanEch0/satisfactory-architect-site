@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 /* ================================================================== notifications */
 
-const NOTIFICATION_TYPES = ['comment', 'reply', 'mention', 'rating', 'follow', 'derivative', 'invite', 'featured', 'challenge'];
+const NOTIFICATION_TYPES = ['comment', 'reply', 'mention', 'rating', 'follow', 'derivative', 'invite', 'featured', 'challenge', 'coauthor', 'update'];
 const MAX_NOTIFICATIONS_PER_USER = 200;
 
 /**
@@ -97,6 +97,8 @@ function notification_text(array $n, string $lang): string
         'derivative' => $en ? "$actor shared \"$title\", based on your factory" : "$actor hat „{$title}“ geteilt – basiert auf deiner Factory",
         'invite' => $en ? "$actor invited you to a shared session" : "$actor hat dich zu einer gemeinsamen Sitzung eingeladen",
         'featured' => $en ? "\"$title\" is now recommended by the team" : "„{$title}“ wird jetzt vom Team empfohlen",
+        'coauthor' => $en ? "$actor made you a co-author of \"$title\"" : "$actor hat dich zum Co-Autor von „{$title}“ gemacht",
+        'update' => ($en ? "$actor updated \"$title\"" : "$actor hat „{$title}“ aktualisiert") . (!empty($data['note']) ? ': ' . $data['note'] : ''),
         'reply' => $en ? "$actor replied to your comment on \"$title\"" : "$actor hat auf deinen Kommentar zu „{$title}“ geantwortet",
         'mention' => $en ? "$actor mentioned you on \"$title\"" : "$actor hat dich bei „{$title}“ erwähnt",
         'challenge' => !empty($data['won'])
@@ -121,6 +123,11 @@ function maybe_send_digests(): void
     register_shutdown_function(function (): void {
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();
+        }
+        try {
+            purge_old_trash();
+        } catch (Throwable $e) {
+            error_log('[satisfactory] trash purge failed: ' . $e->getMessage());
         }
         $week = time() - 7 * 86400;
         $users = q('SELECT * FROM users u WHERE digest_weekly = 1 AND email_verified_at IS NOT NULL AND banned_at IS NULL AND digest_sent_at < ?

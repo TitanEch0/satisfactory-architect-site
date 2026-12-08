@@ -4,6 +4,7 @@
 	import { i18n, t } from "./i18n.svelte";
 	import { changelogSeen, latestChangelogId } from "./changelog";
 	import { onMount } from "svelte";
+	import { tour } from "./tour.svelte";
 
 	// "App installieren": the browser offers it once the page qualifies as an installable app (manifest + service worker)
 	let installPrompt: any = $state(null);
@@ -48,6 +49,7 @@
 	{:else if session.loaded}
 		<a class="link" href="/anmelden?next=%2F" data-sveltekit-reload>{t("Anmelden")}</a>
 	{/if}
+	<button class="link" title={t("Einführungstour starten")} aria-label={t("Einführungstour starten")} onclick={() => tour.start()}>?</button>
 	<button class="link lang" title={t("Sprache wechseln")} onclick={() => session.setLang(i18n.lang === "de" ? "en" : "de")}>{i18n.lang === "de" ? "EN" : "DE"}</button>
 </div>
 

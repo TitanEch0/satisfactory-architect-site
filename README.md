@@ -121,6 +121,26 @@ Site side:
   A password reset does not log in when 2FA is on. The setup shows a QR code (npm `qrcode-generator` 2.0.4, MIT, drawn as SVG in `TwoFactorSettings.svelte`), the key and an `otpauth://` link.
 - **Admin statistics** (`/api/admin/stats`, tab "Statistik"): 12 weekly series; sessions from the collab server's `/internal/stats`.
 
+## Extras, schema v9 (`backend/app/team.php`)
+
+- **Trash**: deleting moves a factory to the trash (`deleted_at`; it becomes private, `deleted_visibility` keeps the old value).
+  `find_factory()`/`can_view()` ignore trashed factories; restore or purge in "Meine Factories → Papierkorb"; older than 30 days
+  are purged by the hourly job (`maybe_send_digests`). Admin "delete" stays a hard delete.
+- **Co-authors** (`factory_coauthors`, max 10, only follows in either direction): can open/save content and see versions; only the
+  owner shares, deletes and manages co-authors. `updated_by` shows who saved last.
+- **Subscriptions** (`factory_subscriptions`) + **change notes** (`factory_changes`, `note` in the update request): subscribers,
+  co-authors and the owner get an `update` notification (one unread per factory).
+- **Building list** `/bauliste/<id>` (`buildingList()` in factoryInsights, print CSS in community.css). Note: the game data names the
+  smelter "Foundry"; `BUILDING_NAME_FIXES` corrects it there.
+- **Tour** (`EditorTour.svelte`, `tour.svelte.ts`; once per browser, "?" or `/?tour=1`), **leaderboard** (`/api/leaderboard?month=`).
+- **Steam login** (OpenID 2.0, no API key): `/api/auth/steam?mode=login|link` → Steam → `/api/auth/steam/callback` (state cookie,
+  `check_authentication` with Steam). Unknown SteamID → `/anmelden?steam_ticket=` → `POST /api/auth/steam/register`
+  (account without a known password; set one via "Passwort vergessen"). 2FA accounts continue with `/anmelden?twofa=`.
+- **Spam protection**: Cloudflare Turnstile on registration (+ Steam registration) and "Passwort vergessen" when
+  `config.turnstile.php` exists (`turnstile_sitekey`, `turnstile_secret`, `turnstile_hostnames`; 0600, next to config.php, never in the
+  release). Fails closed; action (`signup`/`forgot`) and hostname are checked. Word filter `comment_blocklist` and
+  `new_account_comments` (first 24 h) in the admin settings. **Report categories** (`reports.category`) with a filter in the admin tab.
+
 ## Previews, products, link previews
 
 - The browser computes both when saving (`ui/src/lib/community/factoryInsights.ts`, the server has no game data):

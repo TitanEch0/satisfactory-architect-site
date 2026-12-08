@@ -112,7 +112,7 @@ function notify_comment(array $f, array $u, int $commentId, string $body, ?array
 
 /* ================================================================== notification settings */
 
-const NOTIFY_TYPES = ['comment', 'reply', 'mention', 'rating', 'follow', 'derivative', 'invite', 'featured', 'challenge'];
+const NOTIFY_TYPES = ['comment', 'reply', 'mention', 'rating', 'follow', 'derivative', 'invite', 'featured', 'challenge', 'coauthor', 'update'];
 
 function notify_prefs(int $userId): array
 {

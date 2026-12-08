@@ -18,9 +18,9 @@
 	let loading = $state(true);
 	let error = $state("");
 	let notice = $state("");
-	type Tab = "factories" | "collections" | "bookmarks" | "following" | "recipes" | "settings";
+	type Tab = "factories" | "collections" | "bookmarks" | "following" | "recipes" | "trash" | "settings";
 	const tabFromUrl = page.url.searchParams.get("tab");
-	let tab: Tab = $state((["factories", "collections", "bookmarks", "following", "recipes", "settings"] as const).find((x) => x === tabFromUrl) ?? "factories");
+	let tab: Tab = $state((["factories", "collections", "bookmarks", "following", "recipes", "trash", "settings"] as const).find((x) => x === tabFromUrl) ?? "factories");
 	let bookmarks: FactoryMeta[] | null = $state(null);
 	let followingUsers: { username: string; since: number; public_factories: number; followed: boolean }[] | null = $state(null);
 	let versionsFor: FactoryMeta | null = $state(null);
@@ -34,7 +34,33 @@
 		if (next === "bookmarks") loadBookmarks();
 		if (next === "following") loadFollowing();
 		if (next === "collections") loadCollections();
+		if (next === "trash") loadTrash();
 	}
+
+	let coauthored: FactoryMeta[] = $state([]);
+	let trash: FactoryMeta[] | null = $state(null);
+	let trashDays = $state(30);
+	async function loadTrash() {
+		try {
+			const res = await api.trash();
+			trash = res.factories;
+			trashDays = res.days;
+		} catch (e: any) {
+			error = e.message;
+		}
+	}
+	const restoreFactory = (f: FactoryMeta) => run(async () => {
+		const restored = (await api.restoreFactory(f.id)).factory;
+		trash = (trash ?? []).filter((x) => x.id !== f.id);
+		factories = [restored, ...factories];
+		flash(t("„{title}“ ist wiederhergestellt.", { title: f.title }));
+	});
+	const purgeFactory = (f: FactoryMeta) => run(async () => {
+		if (!confirm(t("„{title}“ endgültig löschen? Das kann nicht rückgängig gemacht werden.", { title: f.title }))) return;
+		await api.purgeFactory(f.id);
+		trash = (trash ?? []).filter((x) => x.id !== f.id);
+		flash(t("„{title}“ wurde endgültig gelöscht.", { title: f.title }));
+	});
 
 	let collections: Collection[] | null = $state(null);
 	let newCollection = $state("");
@@ -55,6 +81,10 @@
 	});
 
 	let digest = $state(false);
+	const unlinkSteam = () => run(async () => {
+		session.user = (await api.steamUnlink()).user;
+		flash(t("Steam-Verknüpfung gelöst."));
+	});
 	const saveDigest = () => run(async () => {
 		session.user = (await api.updateProfileSettings({ digest_weekly: digest })).user;
 		flash(digest ? t("Wöchentliche Zusammenfassung ist an.") : t("Wöchentliche Zusammenfassung ist aus."));
@@ -103,14 +133,20 @@
 		if (tab === "bookmarks") loadBookmarks();
 		if (tab === "following") loadFollowing();
 		if (tab === "collections") loadCollections();
+		if (tab === "trash") loadTrash();
 		digest = session.user.digest_weekly ?? false;
+		const steam = page.url.searchParams.get("steam");
+		if (steam === "linked") flash(t("Steam ist jetzt verknüpft."));
+		if (steam === "taken") error = t("Dieses Steam-Konto ist schon mit einem anderen Konto verknüpft.");
 		await loadFactories();
 	});
 
 	async function loadFactories() {
 		loading = true;
 		try {
-			factories = (await api.myFactories()).factories;
+			const res = await api.myFactories();
+			factories = res.factories;
+			coauthored = res.coauthored ?? [];
 		} catch (e: any) {
 			error = e.message;
 		} finally {
@@ -150,11 +186,12 @@
 	});
 
 	const deleteFactory = (f: FactoryMeta) => run(async () => {
-		if (!confirm(t("„{title}“ endgültig löschen? Das kann nicht rückgängig gemacht werden.", { title: f.title }))) return;
+		if (!confirm(t("„{title}“ in den Papierkorb verschieben? Du kannst sie dort 30 Tage lang wiederherstellen.", { title: f.title }))) return;
 		await api.deleteFactory(f.id);
 		if (linkedFactory.value?.id === f.id) linkedFactory.value = null;
 		factories = factories.filter((x) => x.id !== f.id);
-		flash(t("„{title}“ wurde gelöscht.", { title: f.title }));
+		trash = null;
+		flash(t("„{title}“ liegt jetzt im Papierkorb.", { title: f.title }));
 	});
 
 	const resend = () => run(async () => {
@@ -232,6 +269,7 @@
 		<button class:active={tab === "bookmarks"} onclick={() => openTab("bookmarks")}>🔖 {t("Gemerkt")}{bookmarks ? ` (${bookmarks.length})` : ""}</button>
 		<button class:active={tab === "following"} onclick={() => openTab("following")}>{t("Folge ich")}{followingUsers ? ` (${followingUsers.filter((u) => u.followed).length})` : ""}</button>
 		<button class:active={tab === "recipes"} onclick={() => openTab("recipes")}>{t("Alternativrezepte")} ({user.alt_recipes?.length ?? 0})</button>
+		<button class:active={tab === "trash"} onclick={() => openTab("trash")}>🗑 {t("Papierkorb")}{trash ? ` (${trash.length})` : ""}</button>
 		<button class:active={tab === "settings"} onclick={() => openTab("settings")}>{t("Einstellungen")}</button>
 	</div>
 
@@ -261,6 +299,38 @@
 							{/if}
 							<button class="c-btn small" onclick={() => (versionsFor = factory)} title={t("Ältere Stände ansehen und wiederherstellen")}>{t("Versionen")}</button>
 							<button class="c-btn small danger" disabled={busy} onclick={() => deleteFactory(factory)}>{t("Löschen")}</button>
+						{/snippet}
+					</FactoryCard>
+				{/each}
+			</div>
+		{/if}
+		{#if coauthored.length > 0}
+			<h2 class="shared-head">{t("Mit mir geteilt (Co-Autor)")}</h2>
+			<div class="grid">
+				{#each coauthored as factory (factory.id)}
+					<FactoryCard {factory}>
+						{#snippet actions()}
+							<a class="c-btn small primary" href={`/?open=${factory.id}`} data-sveltekit-reload>{t("Im Editor öffnen")}</a>
+							<a class="c-btn small" href={`/f/${factory.id}`}>{t("Details")}</a>
+						{/snippet}
+					</FactoryCard>
+				{/each}
+			</div>
+		{/if}
+	{:else if tab === "trash"}
+		<p class="c-muted" style="margin-bottom: 12px;">{t("Gelöschte Factories bleiben {n} Tage hier und werden danach endgültig entfernt.", { n: trashDays })}</p>
+		{#if trash === null}
+			<p class="c-muted">{t("Lade…")}</p>
+		{:else if trash.length === 0}
+			<div class="c-card empty"><p>{t("Der Papierkorb ist leer.")}</p></div>
+		{:else}
+			<div class="grid">
+				{#each trash as factory (factory.id)}
+					<FactoryCard {factory} showAuthor={false}>
+						{#snippet actions()}
+							<span class="c-muted small-note">{t("endgültig weg am {date}", { date: formatDate(factory.purge_at) })}</span>
+							<button class="c-btn small primary" disabled={busy} onclick={() => restoreFactory(factory)}>{t("Wiederherstellen")}</button>
+							<button class="c-btn small danger" disabled={busy} onclick={() => purgeFactory(factory)}>{t("Endgültig löschen")}</button>
 						{/snippet}
 					</FactoryCard>
 				{/each}
@@ -402,6 +472,17 @@
 			<TwoFactorSettings />
 
 			<div class="c-card">
+				<h2>Steam</h2>
+				{#if user.steam_linked}
+					<p class="c-muted" style="margin-bottom: 12px;">✓ {t("Verknüpft – du kannst dich mit Steam anmelden.")}</p>
+					<div class="c-actions"><button class="c-btn" disabled={busy} onclick={unlinkSteam}>{t("Verknüpfung lösen")}</button></div>
+				{:else}
+					<p class="c-muted" style="margin-bottom: 12px;">{t("Verknüpfe dein Steam-Konto, um dich mit einem Klick anzumelden. Wir bekommen nur deine Steam-ID, kein Passwort.")}</p>
+					<div class="c-actions"><a class="c-btn primary" href="/api/auth/steam?mode=link&next=%2Fkonto">{t("Mit Steam verknüpfen")}</a></div>
+				{/if}
+			</div>
+
+			<div class="c-card">
 				<h2>{t("Meine Daten")}</h2>
 				<p class="c-muted" style="margin-bottom: 12px;">{t("Lade alles herunter, was zu deinem Konto gespeichert ist: Kontodaten, Bewertungen, Kommentare, Merkliste, wem du folgst – und jede Factory als Datei, die du im Editor wieder öffnen kannst.")}</p>
 				<div class="c-actions"><a class="c-btn primary" href={api.exportUrl} download>{t("Datenexport herunterladen (ZIP)")}</a></div>
@@ -483,6 +564,12 @@
 		width: auto;
 		padding: 3px 6px;
 		font-size: 0.9em;
+	}
+	.shared-head {
+		margin: 24px 0 10px;
+	}
+	.small-note {
+		font-size: 0.8em;
 	}
 	.new-collection {
 		margin-bottom: 14px;

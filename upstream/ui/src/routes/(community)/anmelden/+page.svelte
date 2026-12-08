@@ -3,8 +3,16 @@
 	import { nextPath, session } from "$lib/community/session.svelte";
 	import { onMount } from "svelte";
 	import { t } from "$lib/community/i18n.svelte";
+	import TurnstileWidget from "$lib/community/TurnstileWidget.svelte";
 
-	type Mode = "login" | "register" | "forgot" | "twofactor";
+	type Mode = "login" | "register" | "forgot" | "twofactor" | "steam";
+	let steamTicket = $state("");
+	let turnstileToken = $state("");
+	let turnstile: TurnstileWidget | undefined = $state();
+
+	function steamLogin() {
+		location.href = `/api/auth/steam?mode=login&next=${encodeURIComponent(nextPath("/konto"))}`;
+	}
 	let ticket = $state("");
 	let code = $state("");
 	let mode: Mode = $state("login");
@@ -19,9 +27,22 @@
 	let notice = $state("");
 
 	onMount(async () => {
-		if (new URLSearchParams(location.search).get("modus") === "registrieren") mode = "register";
+		const params = new URLSearchParams(location.search);
+		if (params.get("modus") === "registrieren") mode = "register";
+		// back from Steam: unknown account (create one), two-factor step, or an error
+		if (params.get("steam_ticket")) {
+			steamTicket = params.get("steam_ticket") ?? "";
+			mode = "steam";
+		} else if (params.get("twofa")) {
+			ticket = params.get("twofa") ?? "";
+			mode = "twofactor";
+		} else if (params.get("steam") === "error") {
+			error = t("Die Anmeldung mit Steam hat nicht geklappt. Bitte versuche es erneut.");
+		} else if (params.get("steam") === "banned") {
+			error = t("Dieses Konto wurde gesperrt.");
+		}
 		await session.load();
-		if (session.user) finish();
+		if (session.user && mode !== "steam") finish();
 	});
 
 	function finish() {
@@ -60,15 +81,20 @@
 					error = t("Die Passwörter stimmen nicht überein.");
 					return;
 				}
-				const res = await api.register(username.trim(), email.trim(), password, acceptPrivacy);
+				const res = await api.register(username.trim(), email.trim(), password, acceptPrivacy, turnstileToken || undefined);
+				session.user = res.user;
+				finish();
+			} else if (mode === "steam") {
+				const res = await api.steamRegister({ ticket: steamTicket, username: username.trim(), email: email.trim(), accept_privacy: acceptPrivacy, turnstile: turnstileToken || undefined });
 				session.user = res.user;
 				finish();
 			} else {
-				await api.forgot(email.trim());
+				await api.forgot(email.trim(), turnstileToken || undefined);
 				notice = t("Falls ein Konto mit dieser Adresse existiert, haben wir dir einen Link zum Zurücksetzen geschickt (1 Stunde gültig). Schau auch im Spam-Ordner nach.");
 			}
 		} catch (err: any) {
 			error = err.message;
+			turnstile?.reset();   // a Turnstile token counts only once
 		} finally {
 			busy = false;
 		}
@@ -112,7 +138,27 @@
 					<input type="password" autocomplete="current-password" required bind:value={password} />
 				</label>
 				<button class="c-btn primary full" type="submit" disabled={busy}>{busy ? t("Melde an…") : t("Anmelden")}</button>
+				<div class="or"><span>{t("oder")}</span></div>
+				<button class="c-btn full steam" type="button" onclick={steamLogin}>{t("Mit Steam anmelden")}</button>
 				<button class="c-btn link forgot" type="button" onclick={() => switchMode("forgot")}>{t("Passwort vergessen?")}</button>
+			{:else if mode === "steam"}
+				<p class="c-muted" style="margin-bottom: 12px;">{t("Dein Steam-Konto ist noch mit keinem Konto hier verknüpft. Wähle einen Benutzernamen – künftig meldest du dich einfach mit Steam an.")}</p>
+				<label class="c-field">
+					<span>{t("Benutzername")}</span>
+					<input type="text" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_\-]+" bind:value={username} />
+				</label>
+				<label class="c-field">
+					<span>{t("E-Mail")}</span>
+					<input type="email" autocomplete="email" required maxlength="190" bind:value={email} />
+					<span class="c-hint">{t("Für Benachrichtigungen und falls du später ein Passwort setzen willst. Wird nicht öffentlich angezeigt.")}</span>
+				</label>
+				<label class="c-check">
+					<input type="checkbox" required bind:checked={acceptPrivacy} />
+					<span>{t("Ich habe die")} <a href="/datenschutz" target="_blank">{t("Datenschutzhinweise")}</a> {t("gelesen.")}</span>
+				</label>
+				<TurnstileWidget bind:this={turnstile} action="signup" bind:token={turnstileToken} />
+				<button class="c-btn primary full" type="submit" disabled={busy}>{busy ? t("Registriere…") : t("Konto mit Steam erstellen")}</button>
+				<p class="c-hint">{t("Schon ein Konto? Melde dich normal an und verknüpfe Steam unter „Meine Factories → Einstellungen“.")}</p>
 			{:else if mode === "register"}
 				{#if !session.registrationOpen}
 					<div class="c-notice">{t("Die Registrierung ist derzeit geschlossen.")}</div>
@@ -140,13 +186,17 @@
 					<input type="checkbox" required bind:checked={acceptPrivacy} />
 					<span>{t("Ich habe die")} <a href="/datenschutz" target="_blank">{t("Datenschutzhinweise")}</a> {t("gelesen.")}</span>
 				</label>
+				<TurnstileWidget bind:this={turnstile} action="signup" bind:token={turnstileToken} />
 				<button class="c-btn primary full" type="submit" disabled={busy || !session.registrationOpen}>{busy ? t("Registriere…") : t("Konto erstellen")}</button>
+				<div class="or"><span>{t("oder")}</span></div>
+				<button class="c-btn full steam" type="button" onclick={steamLogin}>{t("Mit Steam registrieren")}</button>
 			{:else}
 				<p class="c-muted" style="margin-bottom: 12px;">{t("Gib die E-Mail-Adresse deines Kontos ein. Du bekommst einen Link zum Setzen eines neuen Passworts.")}</p>
 				<label class="c-field">
 					<span>{t("E-Mail")}</span>
 					<input type="email" autocomplete="email" required bind:value={email} />
 				</label>
+				<TurnstileWidget bind:this={turnstile} action="forgot" bind:token={turnstileToken} />
 				<button class="c-btn primary full" type="submit" disabled={busy}>{busy ? t("Sende…") : t("Link anfordern")}</button>
 				<button class="c-btn link forgot" type="button" onclick={() => switchMode("login")}>← {t("Zurück zur Anmeldung")}</button>
 			{/if}
@@ -185,6 +235,25 @@
 	.full {
 		width: 100%;
 		margin-top: 4px;
+	}
+	.or {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin: 12px 0 8px;
+		color: var(--background-600);
+		font-size: 0.85em;
+		&::before,
+		&::after {
+			content: "";
+			flex: 1;
+			border-top: 1px solid var(--background-200);
+		}
+	}
+	.steam {
+		background-color: #1b2838;
+		color: #fff;
+		border-color: #2a475e;
 	}
 	.forgot {
 		display: block;

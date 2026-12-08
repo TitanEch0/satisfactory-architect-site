@@ -5,6 +5,7 @@ require __DIR__ . '/bootstrap.php';
 require __DIR__ . '/social.php';
 require __DIR__ . '/extras.php';
 require __DIR__ . '/more.php';
+require __DIR__ . '/team.php';
 
 /* ================================================================== factories */
 
@@ -79,7 +80,7 @@ function validate_map(array $src): array
 
 function find_factory(string $pid): array
 {
-    $f = row('SELECT f.*, u.username, u.banned_at AS owner_banned FROM factories f JOIN users u ON u.id = f.user_id WHERE f.public_id = ?', [$pid]);
+    $f = row('SELECT f.*, u.username, u.banned_at AS owner_banned FROM factories f JOIN users u ON u.id = f.user_id WHERE f.public_id = ? AND f.deleted_at IS NULL', [$pid]);
     if ($f === null) {
         fail(404, 'Factory nicht gefunden.');
     }
@@ -89,7 +90,13 @@ function find_factory(string $pid): array
 /** Owner always; everyone for public and link-shared factories; staff with the matching permission otherwise. */
 function can_view(array $f, ?array $u): bool
 {
+    if (!empty($f['deleted_at'])) {
+        return false;
+    }
     if ($u !== null && (int) $u['id'] === (int) $f['user_id']) {
+        return true;
+    }
+    if ($f['visibility'] === 'private' && is_coauthor($f, $u)) {
         return true;
     }
     if ($f['visibility'] !== 'private' && $f['removed_at'] === null && $f['owner_banned'] === null) {
@@ -443,6 +450,7 @@ function h_me(): never
         'game_versions' => setting_list('game_versions'),
         'feed_unread' => $u ? feed_unread($u) : 0,
         'notifications_unread' => $u ? notifications_unread($u) : 0,
+        'turnstile_sitekey' => turnstile_enabled() ? config()['turnstile_sitekey'] : null,
     ]);
 }
 
@@ -512,6 +520,7 @@ function h_register(): never
     if (($b['accept_privacy'] ?? false) !== true) {
         fail(422, 'Bitte bestätige die Datenschutzhinweise.');
     }
+    turnstile_check('signup');
     rate_limit('register:' . client_ip(), 5, 3600);
     if (row('SELECT 1 FROM users WHERE username = ?', [$username])) {
         fail(409, 'Dieser Benutzername ist bereits vergeben.');
@@ -589,6 +598,7 @@ function h_resend(): never
 function h_forgot(): never
 {
     $email = str_in(body(), 'email', 190, true, 'E-Mail');
+    turnstile_check('forgot');
     rate_limit('forgot:' . client_ip(), 5, 3600);
     $u = row('SELECT * FROM users WHERE email = ? AND banned_at IS NULL', [$email]);
     if ($u !== null && rate_allow('forgot-user:' . $u['id'], 3, 3600)) {
@@ -728,8 +738,11 @@ const LIST_COLUMNS = 'f.id, f.public_id, f.user_id, f.title, f.description, f.ma
 function h_my_factories(): never
 {
     $u = require_user();
-    $rows = q('SELECT ' . LIST_COLUMNS . ' FROM factories f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? ORDER BY f.updated_at DESC', [$u['id']])->fetchAll();
-    json_out(['factories' => array_map(fn ($f) => factory_meta($f, $u), $rows)]);
+    $rows = q('SELECT ' . LIST_COLUMNS . ' FROM factories f JOIN users u ON u.id = f.user_id WHERE f.user_id = ? AND f.deleted_at IS NULL ORDER BY f.updated_at DESC', [$u['id']])->fetchAll();
+    $shared = q('SELECT ' . LIST_COLUMNS . ' FROM factory_coauthors c JOIN factories f ON f.id = c.factory_id JOIN users u ON u.id = f.user_id
+        WHERE c.user_id = ? AND f.deleted_at IS NULL AND u.banned_at IS NULL ORDER BY f.updated_at DESC', [$u['id']])->fetchAll();
+    json_out(['factories' => array_map(fn ($f) => factory_meta($f, $u), $rows),
+        'coauthored' => array_map(fn ($f) => factory_meta($f, $u) + ['can_edit' => true], $shared)]);
 }
 
 function h_factory_create(): never
@@ -737,7 +750,7 @@ function h_factory_create(): never
     $u = require_user();
     $b = body();
     rate_limit('create:' . $u['id'], 30, 3600);
-    $count = (int) q('SELECT COUNT(*) FROM factories WHERE user_id = ?', [$u['id']])->fetchColumn();
+    $count = (int) q('SELECT COUNT(*) FROM factories WHERE user_id = ? AND deleted_at IS NULL', [$u['id']])->fetchColumn();
     if ($count >= MAX_FACTORIES_PER_USER) {
         fail(403, t('Du hast das Maximum von {max} Factories erreicht.', ['max' => MAX_FACTORIES_PER_USER]));
     }
@@ -804,6 +817,7 @@ function h_factory_get(string $pid): never
         $mine = row('SELECT stars FROM ratings WHERE factory_id = ? AND user_id = ?', [$f['id'], $u['id']]);
         $meta['my_rating'] = $mine ? (int) $mine['stars'] : null;
         $meta['bookmarked'] = row('SELECT 1 FROM bookmarks WHERE user_id = ? AND factory_id = ?', [$u['id'], $f['id']]) !== null;
+        $meta['subscribed'] = row('SELECT 1 FROM factory_subscriptions WHERE user_id = ? AND factory_id = ?', [$u['id'], $f['id']]) !== null;
         $meta['author_followed'] = row('SELECT 1 FROM follows WHERE follower_id = ? AND followee_id = ?', [$u['id'], $f['user_id']]) !== null;
     }
     // "based on": only while the original is public
@@ -818,6 +832,10 @@ function h_factory_get(string $pid): never
     $derived = q('SELECT ' . LIST_COLUMNS . " FROM factories f JOIN users u ON u.id = f.user_id
         WHERE f.based_on_id = ? AND f.visibility = 'public' AND f.removed_at IS NULL AND u.banned_at IS NULL ORDER BY f.shared_at DESC LIMIT 12", [$f['id']])->fetchAll();
     $meta['derivatives'] = array_map(fn ($d) => factory_meta($d, $u), $derived);
+    $meta['can_edit'] = can_edit($f, $u);
+    $meta['coauthors'] = coauthor_names((int) $f['id']);
+    $meta['changes'] = factory_changes((int) $f['id']);
+    $meta['updated_by'] = $f['updated_by'] !== null ? (row('SELECT username FROM users WHERE id = ?', [$f['updated_by']])['username'] ?? null) : null;
     json_out(['factory' => $meta]);
 }
 
@@ -844,10 +862,13 @@ function h_factory_update(string $pid): never
 {
     $u = require_user();
     $f = find_factory($pid);
-    if ((int) $f['user_id'] !== (int) $u['id']) {
+    if (!can_edit($f, $u)) {
         fail(403, 'Das ist nicht deine Factory.');
     }
+    $isOwner = (int) $f['user_id'] === (int) $u['id'];
     $b = body();
+    $now = time();
+    $note = array_key_exists('note', $b) ? trim(str_in($b, 'note', 300, false, 'Änderungsnotiz')) : '';
     $sets = [];
     $params = [];
     if (array_key_exists('title', $b)) {
@@ -900,6 +921,9 @@ function h_factory_update(string $pid): never
         $params[] = save_thumbnail($pid, $b['thumbnail']);
     }
     $visibility = visibility_in($b);
+    if ($visibility !== null && $visibility !== $f['visibility'] && !$isOwner) {
+        fail(403, 'Die Sichtbarkeit kann nur der Ersteller ändern.');
+    }
     if ($visibility !== null && $visibility !== $f['visibility']) {
         if ($visibility !== 'private') {
             require_publish_allowed($u);
@@ -918,7 +942,9 @@ function h_factory_update(string $pid): never
         fail(422, 'Keine Änderungen übergeben.');
     }
     $sets[] = 'updated_at = ?';
-    $params[] = time();
+    $params[] = $now;
+    $sets[] = 'updated_by = ?';
+    $params[] = $u['id'];
     $params[] = $f['id'];
     db()->beginTransaction();
     if ($newData) {
@@ -931,6 +957,9 @@ function h_factory_update(string $pid): never
     }
     if ($tags !== null) {
         sync_factory_tags((int) $f['id'], $tags);
+    }
+    if ($newData) {
+        after_content_save($f, $u, $note, $now);
     }
     if (array_key_exists('stats', $b)) {
         store_stats((int) $f['id'], validate_stats($b['stats']));
@@ -952,9 +981,8 @@ function h_factory_delete(string $pid): never
     if ((int) $f['user_id'] !== (int) $u['id']) {
         fail(403, 'Das ist nicht deine Factory.');
     }
-    q('DELETE FROM factories WHERE id = ?', [$f['id']]);
-    delete_thumbnail($pid);
-    json_out(['ok' => true]);
+    trash_factory($f);   // stays in the trash for TRASH_DAYS days
+    json_out(['ok' => true, 'trash_days' => TRASH_DAYS]);
 }
 
 function h_factory_report(string $pid): never
@@ -969,7 +997,7 @@ function h_factory_report(string $pid): never
     if (row('SELECT 1 FROM reports WHERE factory_id = ? AND reporter_id = ? AND resolved_at IS NULL', [$f['id'], $u['id']])) {
         fail(409, 'Du hast diese Factory bereits gemeldet.');
     }
-    q('INSERT INTO reports (factory_id, reporter_id, reason, created_at) VALUES (?, ?, ?, ?)', [$f['id'], $u['id'], $reason, time()]);
+    q('INSERT INTO reports (factory_id, reporter_id, reason, created_at, category) VALUES (?, ?, ?, ?, ?)', [$f['id'], $u['id'], $reason, time(), report_category()]);
     json_out(['ok' => true]);
 }
 
@@ -1276,7 +1304,8 @@ function h_admin_overview(): never
         'stats' => [
             'users' => $c('SELECT COUNT(*) FROM users'),
             'users_banned' => $c('SELECT COUNT(*) FROM users WHERE banned_at IS NOT NULL'),
-            'factories' => $c('SELECT COUNT(*) FROM factories'),
+            'factories' => $c('SELECT COUNT(*) FROM factories WHERE deleted_at IS NULL'),
+            'trash' => $c('SELECT COUNT(*) FROM factories WHERE deleted_at IS NOT NULL'),
             'public' => $c("SELECT COUNT(*) FROM factories WHERE visibility = 'public' AND removed_at IS NULL"),
             'link' => $c("SELECT COUNT(*) FROM factories WHERE visibility = 'link' AND removed_at IS NULL"),
             'removed' => $c('SELECT COUNT(*) FROM factories WHERE removed_at IS NOT NULL'),
@@ -1294,7 +1323,7 @@ function h_admin_overview(): never
 function h_admin_factories(): never
 {
     $admin = require_perm('factories.remove', 'factories.delete', 'factories.view_private');
-    $where = ['1 = 1'];
+    $where = ['f.deleted_at IS NULL'];
     $params = [];
     $status = (string) ($_GET['status'] ?? 'public');
     $seePrivate = can($admin, 'factories.view_private');
@@ -1364,12 +1393,14 @@ function h_admin_reports(): never
 {
     require_perm('reports.manage', 'comments.manage');
     $open = ($_GET['status'] ?? 'open') === 'open';
+    $category = (string) ($_GET['category'] ?? '');
+    $catWhere = in_array($category, REPORT_CATEGORIES, true) ? ' AND r.category = ' . db()->quote($category) : '';
     $rows = q('SELECT r.id, r.reason, r.created_at, r.resolved_at, f.public_id AS factory_id, f.title AS factory_title,
             f.removed_at IS NOT NULL AS factory_removed, owner.username AS owner, rep.username AS reporter,
-            r.comment_id, c.body AS comment_body, c.removed_at IS NOT NULL AS comment_removed, cu.username AS comment_author
+            r.comment_id, r.category, c.body AS comment_body, c.removed_at IS NOT NULL AS comment_removed, cu.username AS comment_author
         FROM reports r JOIN factories f ON f.id = r.factory_id JOIN users owner ON owner.id = f.user_id
         LEFT JOIN users rep ON rep.id = r.reporter_id
-        LEFT JOIN comments c ON c.id = r.comment_id LEFT JOIN users cu ON cu.id = c.user_id ' . ($open ? 'WHERE r.resolved_at IS NULL' : '') . ' ORDER BY r.id DESC LIMIT 200')->fetchAll();
+        LEFT JOIN comments c ON c.id = r.comment_id LEFT JOIN users cu ON cu.id = c.user_id WHERE ' . ($open ? 'r.resolved_at IS NULL' : '1 = 1') . $catWhere . ' ORDER BY r.id DESC LIMIT 200')->fetchAll();
     json_out(['reports' => array_map(fn ($r) => ['id' => (int) $r['id'], 'factory_removed' => (bool) $r['factory_removed'],
         'comment_id' => $r['comment_id'] !== null ? (int) $r['comment_id'] : null, 'comment_removed' => (bool) $r['comment_removed']] + $r, $rows)]);
 }
@@ -1573,6 +1604,19 @@ function dispatch(): never
         ['GET', '/account/following', 'h_my_following'],
         ['GET', '/feed', 'h_feed'],
         ['GET', '/notifications', 'h_notifications'],
+        ['GET', '/factories/trash', 'h_trash'],
+        ['POST', '/factories/([A-Za-z0-9]{10})/restore', 'h_trash_restore'],
+        ['DELETE', '/factories/([A-Za-z0-9]{10})/purge', 'h_trash_purge'],
+        ['GET', '/factories/([A-Za-z0-9]{10})/coauthors', 'h_coauthors'],
+        ['POST', '/factories/([A-Za-z0-9]{10})/coauthors', 'h_coauthor_add'],
+        ['DELETE', '/factories/([A-Za-z0-9]{10})/coauthors/([A-Za-z0-9_\-]{3,24})', 'h_coauthor_remove'],
+        ['PUT', '/factories/([A-Za-z0-9]{10})/subscribe', 'h_subscribe'],
+        ['DELETE', '/factories/([A-Za-z0-9]{10})/subscribe', 'h_unsubscribe'],
+        ['GET', '/leaderboard', 'h_leaderboard'],
+        ['GET', '/auth/steam', 'h_steam_start'],
+        ['GET', '/auth/steam/callback', 'h_steam_callback'],
+        ['POST', '/auth/steam/register', 'h_steam_register'],
+        ['POST', '/account/steam/unlink', 'h_steam_unlink'],
         ['PUT', '/account/alt-recipes', 'h_account_alt_recipes'],
         ['PUT', '/account/notify-prefs', 'h_account_notify_prefs'],
         ['POST', '/account/2fa/setup', 'h_2fa_setup'],
