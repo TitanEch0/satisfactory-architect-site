@@ -2,6 +2,7 @@
 	// What changed between two states of a factory: pages, buildings, power, products, raw resources.
 	import type { SaveSummary } from "./factoryInsights";
 	import { t } from "./i18n.svelte";
+	import { refName } from "./gameNames";
 
 	interface Props {
 		a: SaveSummary;
@@ -28,8 +29,8 @@
 
 	const resources = $derived.by(() => {
 		const all = new Map<string, { n: string; i: string; ra: number; rb: number }>();
-		for (const r of a.stats.resources) all.set(r.c, { n: r.n, i: r.i, ra: r.r, rb: 0 });
-		for (const r of b.stats.resources) all.set(r.c, { n: r.n, i: r.i, ra: all.get(r.c)?.ra ?? 0, rb: r.r });
+		for (const r of a.stats.resources) all.set(r.c, { n: refName(r), i: r.i, ra: r.r, rb: 0 });
+		for (const r of b.stats.resources) all.set(r.c, { n: refName(r), i: r.i, ra: all.get(r.c)?.ra ?? 0, rb: r.r });
 		return [...all.entries()].map(([c, v]) => ({ c, ...v, d: v.rb - v.ra })).filter((r) => Math.abs(r.d) >= 0.01).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
 	});
 
@@ -71,8 +72,8 @@
 	{#if productsAdded.length > 0 || productsRemoved.length > 0}
 		<h4>{t("Produziert")}</h4>
 		<ul>
-			{#each productsAdded as p (p.c)}<li><span class="add">+</span> {p.n}</li>{/each}
-			{#each productsRemoved as p (p.c)}<li><span class="del">−</span> {p.n}</li>{/each}
+			{#each productsAdded as p (p.c)}<li><span class="add">+</span> {refName(p)}</li>{/each}
+			{#each productsRemoved as p (p.c)}<li><span class="del">−</span> {refName(p)}</li>{/each}
 		</ul>
 	{/if}
 

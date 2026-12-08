@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { satisfactoryDatabase } from "$lib/satisfactoryDatabase";
+	import { t } from "$lib/community/i18n.svelte";
 	import SfIconView from "../SFIconView.svelte";
 	import { assertUnreachable } from "$lib/utilties";
 	import { globals } from "../../datamodel/globals.svelte";
@@ -88,7 +89,7 @@
 		return path;
 	});
 
-	const displayName = node.properties.type === "splitter" ? "Splitter" : "Merger";
+	const displayName = node.properties.type === "splitter" ? t("Splitter") : t("Fusionator");
 </script>
 
 <g

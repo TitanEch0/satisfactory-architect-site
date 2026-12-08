@@ -46,6 +46,14 @@ additions are German.
   `npm run check-i18n` (in `upstream/ui`) lists texts without English. Run it before every build.
 - Backend: `backend/app/i18n.php` – `t()` translates the German messages via `I18N_EN`, maps and permission labels are bilingual.
   The site sends `X-Lang`; without it `Accept-Language` decides. E-mails go out in the language of the request.
+- **Game names** (items, buildings, recipes): German names come from the game itself – `npx tsx scripts/GameNamesDe.ts
+  --json="…\Satisfactory\CommunityResources\Docs\de.json" --ts-save="src/lib/community/gameNamesDe.ts"` (run again after a game update).
+  `lib/community/gameNames.ts` (`partName`, `buildingName`, `recipeName`, `refName`, `categoryName`) translates only what is shown; the
+  editor database and the stats stored on the server stay English, so visitors of both languages read the same data. The recipe search
+  also finds the English name; long German words get soft hyphens in the recipe tiles (`softHyphens`).
+- **Game data check** (2026-12-08, game data of 03.12.2026): names, references and icons of all 168 items, 21 buildings and 291 recipes
+  match the game. Fixed: the smelter was called "Foundry" (the game's build recipe `Recipe_SmelterMk1_C` carries that name;
+  `DocsJsonProcessor.ts` now prefers the buildable's own name) and the missing "Raw Materials" category.
 
 ## Multi-user collaboration
 

@@ -1,6 +1,7 @@
 // Alternate recipes of the game (from the editor's database): for "which ones have I unlocked" and
 // "which ones does this factory use / which do I lack".
 import { satisfactoryDatabase } from "$lib/satisfactoryDatabase";
+import { partName, recipeName, stripAlternate } from "./gameNames";
 
 export interface AltRecipe {
 	c: string;
@@ -32,8 +33,8 @@ export function allAltRecipes(): AltRecipe[] {
 			const part = satisfactoryDatabase.parts[r.outputs[0]?.itemClass ?? ""];
 			return {
 				c: r.className,
-				name: r.recipeDisplayName.replace(/^Alternate:\s*/, ""),
-				product: part?.displayName ?? "",
+				name: stripAlternate(recipeName(r.className, r.recipeDisplayName)),
+				product: part ? partName(part.className, part.displayName) : "",
 				icon: iconUrl(part?.icon),
 			};
 		})

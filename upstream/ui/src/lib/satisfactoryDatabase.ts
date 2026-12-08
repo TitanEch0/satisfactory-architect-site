@@ -8661,7 +8661,7 @@ export const satisfactoryDatabase: SatisfactoryDatabase = {
 		},
 		Build_SmelterMk1_C: {
 			className: "Build_SmelterMk1_C",
-			displayName: "Foundry",
+			displayName: "Smelter",
 			icon: "IconDesc_SmelterMk1",
 			powerConsumption: 4,
 			powerProduction: 0
@@ -8692,7 +8692,8 @@ export const satisfactoryDatabase: SatisfactoryDatabase = {
 		"Categories/Ammunition": "Ammunition",
 		"Categories/Consumables": "Consumables",
 		"Categories/FICSMAS": "FICSMAS Holiday Event",
-		"Categories/ExtractableResources": "Extractable Resources"
+		"Categories/ExtractableResources": "Extractable Resources",
+		"Categories/RawMaterials": "Raw Materials"
 	},
 	icons: {
 		IconDesc_PortableMiner: {

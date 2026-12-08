@@ -6,6 +6,8 @@
 import { satisfactoryDatabase } from "$lib/satisfactoryDatabase";
 import { resourceJointNodeRadius, splitterMergerNodeRadius, productionNodeIconSize } from "$lib/datamodel/constants";
 import type { FactoryStats, ProductRef } from "./api";
+import { buildingName, partName, recipeName } from "./gameNames";
+import { t } from "./i18n.svelte";
 
 type Json = any;
 
@@ -127,15 +129,13 @@ export interface BuildingRow {
 }
 
 /** the editor's game data names the smelter "Foundry" (upstream data bug); the building list shows the right name */
-const BUILDING_NAME_FIXES: Record<string, string> = { Build_SmelterMk1_C: "Smelter" };
-
 /** Buildings by type over all pages, for the building list / print view. */
 export function buildingList(appJson: Json): BuildingRow[] {
 	const rows = new Map<string, BuildingRow>();
 	const add = (buildingClass: string, use: string, m: number, power: number) => {
 		const b = satisfactoryDatabase.buildings[buildingClass];
 		if (!b || m <= 0) return;
-		const row = rows.get(buildingClass) ?? { c: buildingClass, name: BUILDING_NAME_FIXES[buildingClass] ?? b.displayName, icon: iconUrl(b.icon), count: 0, power: 0, uses: [] };
+		const row = rows.get(buildingClass) ?? { c: buildingClass, name: buildingName(b.className, b.displayName), icon: iconUrl(b.icon), count: 0, power: 0, uses: [] };
 		row.count += m;
 		row.power += power;
 		const u = row.uses.find((x) => x.name === use);
@@ -153,15 +153,17 @@ export function buildingList(appJson: Json): BuildingRow[] {
 				const r = satisfactoryDatabase.recipes[d.recipeClassName];
 				if (!r) continue;
 				const b = satisfactoryDatabase.buildings[r.producedIn];
-				add(r.producedIn, r.recipeDisplayName, m, r.customPowerConsumption ? r.customPowerConsumption.max * m : (b?.powerConsumption ?? 0) * m);
+				add(r.producedIn, recipeName(r.className, r.recipeDisplayName), m, r.customPowerConsumption ? r.customPowerConsumption.max * m : (b?.powerConsumption ?? 0) * m);
 			} else if (d?.type === "extraction") {
 				const b = satisfactoryDatabase.buildings[d.buildingClassName];
-				const part = satisfactoryDatabase.parts[d.partClassName]?.displayName ?? d.partClassName;
-				const purity = d.purityModifier === 0.5 ? " (impure)" : d.purityModifier === 2 ? " (pure)" : "";
+				const partDef = satisfactoryDatabase.parts[d.partClassName];
+				const part = partDef ? partName(partDef.className, partDef.displayName) : d.partClassName;
+				const purity = d.purityModifier === 0.5 ? ` (${t("unrein")})` : d.purityModifier === 2 ? ` (${t("rein")})` : "";
 				add(d.buildingClassName, part + purity, m, (b?.powerConsumption ?? 0) * m);
 			} else if (d?.type === "power-production") {
 				const b = satisfactoryDatabase.buildings[d.powerBuildingClassName];
-				const fuel = satisfactoryDatabase.parts[d.fuelClassName]?.displayName ?? d.fuelClassName;
+				const fuelDef = satisfactoryDatabase.parts[d.fuelClassName];
+				const fuel = fuelDef ? partName(fuelDef.className, fuelDef.displayName) : d.fuelClassName;
 				add(d.powerBuildingClassName, fuel, m, -(b?.powerProduction ?? 0) * m + (b?.powerConsumption ?? 0) * m);
 			}
 		}

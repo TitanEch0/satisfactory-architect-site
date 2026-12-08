@@ -7,6 +7,7 @@
 	import PresetSvg from "../icons/PresetSvg.svelte";
 	import type { SvgPresetName } from "../icons/svgPresets";
 	import { satisfactoryDatabase } from "$lib/satisfactoryDatabase";
+	import { buildingName } from "$lib/community/gameNames";
 	import SfIconView from "../SFIconView.svelte";
 	import type { EventStream } from "$lib/EventStream.svelte";
 	import { darkTheme, globals } from "$lib/datamodel/globals.svelte";
@@ -229,7 +230,7 @@
 						continue;
 					used[buildingClassName] = {
 						buildingClassName: buildingClassName,
-						displayName: building.displayName,
+						displayName: buildingName(building.className, building.displayName),
 						icon: building.icon,
 						count: 0,
 						variablePowerRecipes: [],

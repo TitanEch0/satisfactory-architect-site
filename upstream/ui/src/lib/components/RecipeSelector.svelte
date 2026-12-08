@@ -12,6 +12,8 @@
 	interface RecipeEntry {
 		key: string;
 		label: string;
+		/** example.com: English name too, so the search finds both */
+		alt?: string;
 		icon: IconName | IconComponent;
 		iconSmall?: string;
 		inputs: RecipePart[];
@@ -31,7 +33,7 @@
 	const recipesPage: Page = (() => {
 		const categories: Record<string, RecipeEntry[]> = {};
 		for (const recipe of Object.values(satisfactoryDatabase.recipes)) {
-			const categoryName = satisfactoryDatabase.categories[recipe.category] ?? "";
+			const categoryName = categoryName_(recipe.category, satisfactoryDatabase.categories[recipe.category] ?? "");
 			if (!categories[categoryName]) {
 				categories[categoryName] = [];
 			}
@@ -39,7 +41,8 @@
 			const outputPart2 = satisfactoryDatabase.parts[recipe.outputs[1]?.itemClass];
 			categories[categoryName].push({
 				key: recipe.className,
-				label: recipe.recipeDisplayName,
+				label: recipeName(recipe.className, recipe.recipeDisplayName),
+				alt: recipe.recipeDisplayName,
 				icon: {name: outputPart?.icon ?? ""},
 				iconSmall: outputPart2 ? outputPart2.icon : "",
 				inputs: recipe.inputs,
@@ -49,7 +52,7 @@
 			});
 		}
 		return {
-			name: "Recipes",
+			name: t("Rezepte"),
 			categories: Object.entries(categories).map(([name, recipes]) => ({
 				name,
 				recipes: recipes.sort((a, b) => a.label.localeCompare(b.label)),
@@ -63,7 +66,7 @@
 		for (const productionBuilding of Object.values(satisfactoryDatabase.extractionBuildings)) {
 			const building = satisfactoryDatabase.buildings[productionBuilding.buildingClassName];
 			const buildingIcon = building?.icon;
-			const buildingName = building?.displayName ?? productionBuilding.buildingClassName;
+			const buildingName = building ? buildingName_(building.className, building.displayName) : productionBuilding.buildingClassName;
 			const categoryName = buildingName;
 			if (!categories[categoryName]) {
 				categories[categoryName] = [];
@@ -71,7 +74,7 @@
 			for (const output of productionBuilding.outputs) {
 				const part = satisfactoryDatabase.parts[output];
 				const partIcon = part?.icon;
-				const partName = part?.displayName ?? output;
+				const partName = part ? partName_(part.className, part.displayName) : output;
 				const recipe: NewNodeDetails = {
 					type: "extraction",
 					partClassName: output,
@@ -81,6 +84,7 @@
 				const recipeEntry = {
 					key: `${productionBuilding.buildingClassName} ${output}`,
 					label: partName,
+					alt: `${part?.displayName ?? ""} ${building?.displayName ?? ""}`,
 					icon: {name: buildingIcon ?? ""},
 					iconSmall: partIcon ?? "",
 					inputs: [],
@@ -97,14 +101,14 @@
 			}
 		}
 		const resourceExtractorsPage = {
-			name: "Resource Extractors",
+			name: t("Rohstoffabbau"),
 			categories: Object.entries(categories).map(([name, recipes]) => ({
 				name,
 				recipes: recipes.sort((a, b) => a.label.localeCompare(b.label)),
 			})),
 		};
 		const compactResourceExtractorsPage = {
-			name: "Resource Extractors (Compact)",
+			name: t("Rohstoffabbau (kompakt)"),
 			categories: [{
 				name: "",
 				recipes: compactList.sort((a, b) => a.label.localeCompare(b.label)),
@@ -118,7 +122,7 @@
 		for (const powerProducer of Object.values(satisfactoryDatabase.powerProducers)) {
 			const building = satisfactoryDatabase.buildings[powerProducer.buildingClassName];
 			const buildingIcon = building?.icon;
-			const buildingName = building?.displayName ?? powerProducer.buildingClassName;
+			const buildingName = building ? buildingName_(building.className, building.displayName) : powerProducer.buildingClassName;
 			const categoryName = buildingName;
 			if (!categories[categoryName]) {
 				categories[categoryName] = [];
@@ -131,12 +135,13 @@
 				};
 				const fuel = satisfactoryDatabase.parts[fuelClassName];
 				const fuelIcon = fuel?.icon;
-				const fuelName = fuel?.displayName ?? fuelClassName;
+				const fuelName = fuel ? partName_(fuel.className, fuel.displayName) : fuelClassName;
 				const name = fuelName;
 
 				categories[categoryName].push({
 					key: `${powerProducer.buildingClassName} ${fuelClassName}`,
 					label: name,
+					alt: fuel?.displayName,
 					icon: {name: buildingIcon ?? ""},
 					iconSmall: fuelIcon ?? "",
 					inputs: fuelRecipe.inputs,
@@ -147,7 +152,7 @@
 			}
 		}
 		return {
-			name: "Power Production",
+			name: t("Stromerzeugung"),
 			categories: Object.entries(categories).map(([name, recipes]) => ({
 				name,
 				recipes: recipes.sort((a, b) => a.label.localeCompare(b.label)),
@@ -162,7 +167,8 @@
 		for (const part of Object.values(satisfactoryDatabase.parts)) {
 			inputs.push({
 				key: `input ${part.displayName}`,
-				label: part.displayName,
+				label: partName_(part.className, part.displayName),
+				alt: part.displayName,
 				icon: {name: part.icon ?? ""},
 				inputs: [{itemClass: part.className}],
 				outputs: [],
@@ -170,7 +176,8 @@
 			});
 			outputs.push({
 				key: `output ${part.displayName}`,
-				label: part.displayName,
+				label: partName_(part.className, part.displayName),
+				alt: part.displayName,
 				icon: {name: part.icon ?? ""},
 				inputs: [],
 				outputs: [{itemClass: part.className}],
@@ -179,14 +186,14 @@
 		}
 		return [
 			{
-				name: "Factory Inputs",
+				name: t("Factory-Eingänge"),
 				categories: [{
 					name: "",
 					recipes: inputs.sort((a, b) => a.label.localeCompare(b.label)),
 				}],
 			},
 			{
-				name: "Factory Outputs",
+				name: t("Factory-Ausgänge"),
 				categories: [{
 					name: "",
 					recipes: outputs.sort((a, b) => a.label.localeCompare(b.label)),
@@ -204,6 +211,8 @@
 	import type { GraphPage } from "../datamodel/GraphPage.svelte";
 	import { floatToString } from "$lib/utilties";
 	import PresetSvg from "./icons/PresetSvg.svelte";
+	import { partName as partName_, buildingName as buildingName_, recipeName, categoryName as categoryName_, softHyphens } from "$lib/community/gameNames";
+	import { t } from "$lib/community/i18n.svelte";
 
 	interface Props {
 		page: GraphPage;
@@ -259,7 +268,7 @@
 			});
 		}
 		return {
-			name: "Factories",
+			name: t("Factories"),
 			categories: [{
 				name: "",
 				recipes: factories.sort((a, b) => a.label.localeCompare(b.label)),
@@ -288,14 +297,14 @@
 			}
 			const part = satisfactoryDatabase.parts[requiredInputsClassName || requiredOutputsClassName];
 			const pages: Page[] = [{
-				name: "Recipes",
+				name: t("Rezepte"),
 				categories: [
 					{
-						name: "Special",
+						name: t("Spezial"),
 						recipes: part ? [
 							<RecipeEntry>{
 								key: "factory-output/input",
-								label: requiredInputsClassName ? "Factory Output" : "Factory Input",
+								label: requiredInputsClassName ? t("Factory-Ausgang") : t("Factory-Eingang"),
 								icon: {name: part?.icon ?? ""},
 								inputs: [],
 								outputs: [],
@@ -303,7 +312,7 @@
 							},
 							<RecipeEntry>{
 								key: "Splitter",
-								label: "Splitter",
+								label: t("Splitter"),
 								icon: {component: "splitter"},
 								iconSmall: part.icon,
 								inputs: [],
@@ -312,7 +321,7 @@
 							},
 							<RecipeEntry>{
 								key: "Merger",
-								label: "Merger",
+								label: t("Fusionator"),
 								icon: {component: "merger"},
 								iconSmall: part.icon,
 								inputs: [],
@@ -355,13 +364,13 @@
 		for (const page of allPages) {
 			const categories: Category[] = [];
 			for (const category of page.categories) {
-				if (category.name.includes(query)) {
+				if (category.name.toLowerCase().includes(query)) {
 					categories.push(category);
 					continue;
 				}
 				let newCategory: Category|undefined;
 				for (const recipe of category.recipes) {
-					if (recipe.label.toLowerCase().includes(query)) {
+					if (recipe.label.toLowerCase().includes(query) || recipe.alt?.toLowerCase().includes(query)) {
 						if (!newCategory) {
 							newCategory = { name: category.name, recipes: [] };
 							categories.push(newCategory);
@@ -376,9 +385,9 @@
 		}
 		if (pages.length === 0) {
 			pages.push({
-				name: "No results",
+				name: t("Keine Treffer"),
 				categories: [{
-					name: "No results",
+					name: t("Keine Treffer"),
 					recipes: []
 				}]
 			});
@@ -435,7 +444,7 @@
 	<div class="search-bar">
 		<input
 			type="text"
-			placeholder="Search recipes..."
+			placeholder={t("Rezepte suchen …")}
 			bind:value={searchQuery}
 			bind:this={input}
 		/>
@@ -475,8 +484,9 @@
 							<div
 								class="recipe-name"
 								style="line-height: {labelHeight / 3}px; max-height: {labelHeight}px;"
+								title={recipe.label}
 							>
-								<span>{recipe.label}</span>
+								<span>{softHyphens(recipe.label)}</span>
 							</div>
 						</button>
 					{/each}
@@ -501,7 +511,7 @@
 				{/if}
 				{@const part = satisfactoryDatabase.parts[input.itemClass]}
 				{#if part}
-					{@render previewComponent(part.icon, part.displayName, input.amountPerMinute)}
+					{@render previewComponent(part.icon, partName_(part.className, part.displayName), input.amountPerMinute)}
 				{/if}
 			{/each}
 			<div>→</div>
@@ -511,7 +521,7 @@
 				{/if}
 				{@const part = satisfactoryDatabase.parts[output.itemClass]}
 				{#if part}
-					{@render previewComponent(part.icon, part.displayName, output.amountPerMinute)}
+					{@render previewComponent(part.icon, partName_(part.className, part.displayName), output.amountPerMinute)}
 				{/if}
 			{/each}
 		{/if}
@@ -624,6 +634,8 @@
 			align-items: center;
 			font-size: 13px;
 			word-break: break-word;
+			/* example.com: long German names get soft hyphens (softHyphens), shown as "-" where they break */
+			hyphens: manual;
 			padding: 4px;
 			overflow: hidden;
 		}

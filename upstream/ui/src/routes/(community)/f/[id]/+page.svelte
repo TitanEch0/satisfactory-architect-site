@@ -17,6 +17,7 @@
 	import CoauthorManager from "$lib/community/CoauthorManager.svelte";
 	import ReportCategorySelect from "$lib/community/ReportCategorySelect.svelte";
 	import FactoryViewStats from "$lib/community/FactoryViewStats.svelte";
+	import { refName } from "$lib/community/gameNames";
 	import type { ReportCategory } from "$lib/community/api";
 
 	const id = $derived(page.params.id ?? "");
@@ -520,9 +521,9 @@
 						<ul class="products">
 							{#each factory.products as p (p.c)}
 								<li>
-									<a href={`/factories?item=${encodeURIComponent(p.c)}`} title={t("Weitere Factories, die {item} herstellen", { item: p.n })}>
+									<a href={`/factories?item=${encodeURIComponent(p.c)}`} title={t("Weitere Factories, die {item} herstellen", { item: refName(p) })}>
 										{#if p.i}<img src={p.i} alt="" loading="lazy" />{/if}
-										<span>{p.n}</span>
+										<span>{refName(p)}</span>
 									</a>
 								</li>
 							{/each}

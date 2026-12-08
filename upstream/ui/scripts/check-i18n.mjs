@@ -12,6 +12,8 @@ const sources = [
 	"src/lib/components/OverlayLayer/ConnectionOverlay.svelte",
 	"src/lib/components/OverlayLayer/ReconnectOverlay.svelte",
 	"src/lib/components/PageView/ConnectionStatus.svelte",
+	"src/lib/components/RecipeSelector.svelte",
+	"src/lib/components/NodeView/SplitterMergerNodeView.svelte",
 ];
 
 function files(p) {

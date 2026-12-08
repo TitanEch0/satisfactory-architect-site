@@ -3,6 +3,7 @@
 	import { session } from "./session.svelte";
 	import StarRating from "./StarRating.svelte";
 	import { t, tn } from "./i18n.svelte";
+	import { refName } from "./gameNames";
 	import type { Snippet } from "svelte";
 
 	interface Props {
@@ -72,10 +73,10 @@
 			<span class="c-chip new">{t("neu")}</span>
 		{/if}
 		{#if shownProducts.length > 0}
-			<div class="products" title={factory.products.map((p) => p.n).join(", ")}>
+			<div class="products" title={factory.products.map((p) => refName(p)).join(", ")}>
 				<span class="label">{t("Produziert")}:</span>
 				{#each shownProducts as p (p.c)}
-					{#if p.i}<img src={p.i} alt={p.n} title={p.n} loading="lazy" />{:else}<span class="c-chip">{p.n}</span>{/if}
+					{#if p.i}<img src={p.i} alt={refName(p)} title={refName(p)} loading="lazy" />{:else}<span class="c-chip">{refName(p)}</span>{/if}
 				{/each}
 				{#if factory.products.length > shownProducts.length}<span class="more">+{factory.products.length - shownProducts.length}</span>{/if}
 			</div>

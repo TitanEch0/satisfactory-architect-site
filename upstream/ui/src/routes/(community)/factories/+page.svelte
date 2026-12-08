@@ -6,6 +6,7 @@
 	import { session } from "$lib/community/session.svelte";
 	import { onMount } from "svelte";
 	import { t } from "$lib/community/i18n.svelte";
+	import { refName } from "$lib/community/gameNames";
 
 	let factories: FactoryMeta[] = $state([]);
 	let total = $state(0);
@@ -33,8 +34,10 @@
 	onMount(() => {
 		session.load();
 		api.sharedMods().then((r) => (modFacets = r.mods)).catch(() => {});
-		api.sharedItems().then((r) => (itemFacets = r.items)).catch(() => {});
-		api.sharedResources().then((r) => (resourceFacets = r.resources)).catch(() => {});
+		// names in the visitor's language, sorted by them
+		const byName = <T extends ProductRef>(list: T[]) => [...list].sort((a, b) => refName(a).localeCompare(refName(b)));
+		api.sharedItems().then((r) => (itemFacets = byName(r.items))).catch(() => {});
+		api.sharedResources().then((r) => (resourceFacets = byName(r.resources))).catch(() => {});
 		api.highlights().then((r) => (highlights = r)).catch(() => {});
 	});
 
@@ -170,7 +173,7 @@
 				<option value={item}>{item}</option>
 			{/if}
 			{#each itemFacets as i (i.c)}
-				<option value={i.c}>{i.n} ({i.count})</option>
+				<option value={i.c}>{refName(i)} ({i.count})</option>
 			{/each}
 		</select>
 	</label>
@@ -182,7 +185,7 @@
 				<option value={resource}>{resource}</option>
 			{/if}
 			{#each resourceFacets as i (i.c)}
-				<option value={i.c}>{i.n} ({i.count})</option>
+				<option value={i.c}>{refName(i)} ({i.count})</option>
 			{/each}
 		</select>
 	</label>

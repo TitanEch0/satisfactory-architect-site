@@ -2,6 +2,7 @@
 	// Power and raw resources of a factory (computed from the save, like the editor's summary).
 	import type { FactoryStats } from "./api";
 	import { t } from "./i18n.svelte";
+	import { refName } from "./gameNames";
 
 	interface Props {
 		stats: FactoryStats;
@@ -28,11 +29,11 @@
 			{#each stats.resources as r (r.c)}
 				<li>
 					{#if linkResources}
-						<a href={`/factories?resource=${encodeURIComponent(r.c)}`} title={t("Weitere Factories, die {item} brauchen", { item: r.n })}>
-							{#if r.i}<img src={r.i} alt="" loading="lazy" />{/if}<span>{r.n}</span>
+						<a href={`/factories?resource=${encodeURIComponent(r.c)}`} title={t("Weitere Factories, die {item} brauchen", { item: refName(r) })}>
+							{#if r.i}<img src={r.i} alt="" loading="lazy" />{/if}<span>{refName(r)}</span>
 						</a>
 					{:else}
-						<span class="plain">{#if r.i}<img src={r.i} alt="" loading="lazy" />{/if}<span>{r.n}</span></span>
+						<span class="plain">{#if r.i}<img src={r.i} alt="" loading="lazy" />{/if}<span>{refName(r)}</span></span>
 					{/if}
 					<span class="rate">{fmt(r.r)}/min</span>
 				</li>

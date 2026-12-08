@@ -5,6 +5,7 @@
 	import { api, type FactoryMeta, type FactoryStats, type ProductRef } from "$lib/community/api";
 	import { session } from "$lib/community/session.svelte";
 	import { t } from "$lib/community/i18n.svelte";
+	import { refName } from "$lib/community/gameNames";
 	import type { BuildingRow } from "$lib/community/factoryInsights";
 
 	const id = $derived(page.params.id ?? "");
@@ -116,7 +117,7 @@
 				<h2>{t("Rohstoffe & Zufuhr")}</h2>
 				<ul class="items">
 					{#each stats.resources as r (r.c)}
-						<li>{#if r.i}<img src={r.i} alt="" />{/if}<span>{r.n}</span><b>{fmt(r.r)}/min</b></li>
+						<li>{#if r.i}<img src={r.i} alt="" />{/if}<span>{refName(r)}</span><b>{fmt(r.r)}/min</b></li>
 					{/each}
 				</ul>
 			</section>
@@ -126,7 +127,7 @@
 				<h2>{t("Produziert")}</h2>
 				<ul class="items">
 					{#each products as p (p.c)}
-						<li>{#if p.i}<img src={p.i} alt="" />{/if}<span>{p.n}</span></li>
+						<li>{#if p.i}<img src={p.i} alt="" />{/if}<span>{refName(p)}</span></li>
 					{/each}
 				</ul>
 			</section>

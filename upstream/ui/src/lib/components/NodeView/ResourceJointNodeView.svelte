@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { satisfactoryDatabase } from "$lib/satisfactoryDatabase";
+	import { partName } from "$lib/community/gameNames";
 	import type { SFPowerFuel, SFRecipe } from "$lib/satisfactoryDatabaseTypes";
 	import SfIconView from "../SFIconView.svelte";
 	import EdgeAnnotation from "../EdgeAnnotation.svelte";
@@ -174,7 +175,7 @@
 	class:highlight-attachable={highlightAttachable}
 	class:highlight-hovered={highlightHovered}
 	class:locked={node.properties.locked}
-	data-tooltip={node.properties.locked ? resource?.displayName : undefined}
+	data-tooltip={node.properties.locked && resource ? partName(resource.className, resource.displayName) : undefined}
 >
 	<circle r={outerRadius} />
 	<SfIconView
