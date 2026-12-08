@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
-	import { api, formatDate, type AdminReport, type AdminUser, type FactoryMeta, type Permission, type Role, type SettingKey, type SiteSettings, type AdminSession, type Challenge, type ChallengeInput } from "$lib/community/api";
+	import { api, formatDate, type AdminReport, type AdminUser, type AdminUserDetails, type FactoryMeta, type Permission, type Role, type SettingKey, type SiteSettings, type AdminSession, type Challenge, type ChallengeInput } from "$lib/community/api";
 	import WeeklyBars from "$lib/community/WeeklyBars.svelte";
 	import { phaseLabel } from "$lib/community/challenges";
 	import { session } from "$lib/community/session.svelte";
@@ -15,7 +15,7 @@
 		stats: ["log.view"],
 		factories: ["factories.remove", "factories.delete", "factories.view_private"],
 		reports: ["reports.manage", "comments.manage"],
-		users: ["users.view", "users.ban", "roles.manage"],
+		users: ["users.view", "users.ban", "roles.manage", "users.edit"],
 		sessions: ["sessions.manage"],
 		challenges: ["challenges.manage"],
 		roles: ["roles.manage"],
@@ -45,6 +45,11 @@
 
 	let uQuery = $state("");
 	let users: AdminUser[] = $state([]);
+
+	// edit dialog (users.edit)
+	let editUser: AdminUserDetails | null = $state(null);
+	let editDraft = $state({ username: "", email: "", email_verified: false, bio: "" });
+	let editNotice = $state("");
 
 	let roles: Role[] = $state([]);
 	let permissionLabels: Record<string, string> = $state({});
@@ -329,6 +334,54 @@
 		reload();
 	});
 
+	function takeEditUser(d: AdminUserDetails) {
+		editUser = d;
+		editDraft = { username: d.username, email: d.email, email_verified: d.email_verified, bio: d.bio };
+	}
+
+	const openEditUser = (u: AdminUser) => guarded(async () => {
+		editNotice = "";
+		takeEditUser((await api.admin.userDetails(u.id)).user);
+	});
+
+	const saveEditUser = () => guarded(async () => {
+		if (!editUser) return;
+		const data: { username?: string; email?: string; email_verified?: boolean; bio?: string } = {};
+		const name = editDraft.username.trim();
+		const email = editDraft.email.trim();
+		if (name !== editUser.username) data.username = name;
+		if (email !== editUser.email) data.email = email;
+		if (editDraft.email_verified !== editUser.email_verified || data.email !== undefined) data.email_verified = editDraft.email_verified;
+		if (editDraft.bio !== editUser.bio) data.bio = editDraft.bio;
+		if (Object.keys(data).length > 0) await api.admin.updateUser(editUser.id, data);
+		notice = t("{name}: Konto gespeichert.", { name });
+		editUser = null;
+		users = (await api.admin.users(uQuery.trim())).users;
+	});
+
+	/** one of the account actions in the dialog; reloads the details afterwards */
+	const editAction = (question: string, run: (id: number) => Promise<{ user: AdminUserDetails }>, done: string) => guarded(async () => {
+		if (!editUser || !confirm(question)) return;
+		takeEditUser((await run(editUser.id)).user);
+		editNotice = done;
+	});
+
+	const sendPasswordLink = () => guarded(async () => {
+		if (!editUser || !confirm(t("{name} einen Link zum Festlegen eines neuen Passworts an {email} schicken?", { name: editUser.username, email: editUser.email }))) return;
+		const res = await api.admin.sendPasswordLink(editUser.id);
+		editNotice = res.ok ? t("Link verschickt (1 Stunde gültig).") : t("Die E-Mail konnte nicht verschickt werden.");
+	});
+
+	const deleteEditUser = () => guarded(async () => {
+		if (!editUser) return;
+		const typed = prompt(t("Konto „{name}“ endgültig löschen – mit allen {n} Factories, Kommentaren und Bewertungen? Das kann nicht rückgängig gemacht werden. Zur Bestätigung den Benutzernamen eingeben:", { name: editUser.username, n: editUser.factories }));
+		if (typed === null) return;
+		await api.admin.deleteUser(editUser.id, typed.trim());
+		notice = t("Konto „{name}“ gelöscht.", { name: editUser.username });
+		editUser = null;
+		users = (await api.admin.users(uQuery.trim())).users;
+	});
+
 	const unbanUser = (u: AdminUser) => guarded(async () => {
 		await api.admin.unbanUser(u.id);
 		notice = t("{name} wurde entsperrt.", { name: u.username });
@@ -343,6 +396,12 @@
 		"user.ban": t("Nutzer gesperrt"),
 		"user.unban": t("Nutzer entsperrt"),
 		"user.role": t("Rolle geändert"),
+		"user.edit": t("Konto bearbeitet"),
+		"user.reset_mail": t("Passwort-Link gesendet"),
+		"user.disable_2fa": t("Zwei-Faktor zurückgesetzt"),
+		"user.unlink_steam": t("Steam gelöst"),
+		"user.logout": t("Überall abgemeldet"),
+		"user.delete": t("Konto gelöscht"),
 		"role.create": t("Rolle angelegt"),
 		"role.update": t("Rolle geändert"),
 		"role.delete": t("Rolle gelöscht"),
@@ -543,7 +602,7 @@
 		</form>
 		<div class="table-wrap">
 			<table>
-				<thead><tr><th>{t("Nutzer")}</th>{#if session.can("users.view")}<th>{t("E-Mail")}</th>{/if}<th>{t("Rolle")}</th><th>Factories</th><th>{t("Registriert")}</th><th>{t("Letzter Login")}</th><th></th></tr></thead>
+				<thead><tr><th>{t("Nutzer")}</th>{#if session.can("users.view") || session.can("users.edit")}<th>{t("E-Mail")}</th>{/if}<th>{t("Rolle")}</th><th>Factories</th><th>{t("Registriert")}</th><th>{t("Letzter Login")}</th><th></th></tr></thead>
 				<tbody>
 					{#each users as u (u.id)}
 						<tr>
@@ -551,7 +610,7 @@
 								<a href={`/u/${encodeURIComponent(u.username)}`} target="_blank">{u.username}</a>
 								{#if u.banned}<span class="c-chip removed" title={u.ban_reason ?? ""}>{t("gesperrt")}</span>{/if}
 							</td>
-							{#if session.can("users.view")}
+							{#if session.can("users.view") || session.can("users.edit")}
 								<td>{u.email} {u.email_verified ? "✓" : ""}</td>
 							{/if}
 							<td>
@@ -572,6 +631,9 @@
 							<td>{formatDate(u.created_at)}</td>
 							<td>{formatDate(u.last_login_at)}</td>
 							<td class="row-actions">
+								{#if session.can("users.edit") && canModerateUser(u)}
+									<button class="c-btn small" disabled={busy} onclick={() => openEditUser(u)}>{t("Bearbeiten")}</button>
+								{/if}
 								{#if session.can("users.ban") && canModerateUser(u)}
 									{#if u.banned}
 										<button class="c-btn small" disabled={busy} onclick={() => unbanUser(u)}>{t("Entsperren")}</button>
@@ -753,6 +815,68 @@
 		</div>
 	{/if}
 
+	{#if editUser}
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div class="c-modal-backdrop" onmousedown={(e) => e.target === e.currentTarget && (editUser = null)}>
+			<form class="c-modal" onsubmit={(e) => { e.preventDefault(); saveEditUser(); }}>
+				<h2>{t("Nutzer „{name}“ bearbeiten", { name: editUser.username })}</h2>
+				{#if error}<div class="c-error">{error}</div>{/if}
+				{#if editNotice}<div class="c-success">{editNotice}</div>{/if}
+				<p class="c-hint">
+					{t("Registriert {date}", { date: formatDate(editUser.created_at) })} · {t("Letzter Login")}: {formatDate(editUser.last_login_at, true)} ·
+					{tn(editUser.factories, "{n} Factory", "{n} Factories")} · {tn(editUser.comments, "{n} Kommentar", "{n} Kommentare")} · {tn(editUser.ratings, "{n} Bewertung", "{n} Bewertungen")}
+				</p>
+				<label class="c-field">
+					<span>{t("Benutzername")}</span>
+					<input type="text" required minlength="3" maxlength="24" bind:value={editDraft.username} />
+				</label>
+				<label class="c-field">
+					<span>{t("E-Mail")}</span>
+					<input type="email" required maxlength="190" bind:value={editDraft.email} />
+				</label>
+				<label class="c-check">
+					<input type="checkbox" bind:checked={editDraft.email_verified} />
+					<span>{t("E-Mail-Adresse bestätigt")}</span>
+				</label>
+				{#if editDraft.email.trim() !== editUser.email && !editDraft.email_verified}
+					<p class="c-hint">{t("Die neue Adresse muss der Nutzer erst bestätigen; bis dahin gelten Rollenrechte nicht.")}</p>
+				{/if}
+				<label class="c-field">
+					<span>{t("Profiltext")}</span>
+					<textarea maxlength="1000" bind:value={editDraft.bio}></textarea>
+				</label>
+
+				<div class="c-field">
+					<span>{t("Konto")}</span>
+					<div class="account-actions">
+						<button type="button" class="c-btn small" disabled={busy} onclick={sendPasswordLink}>{t("Passwort-Link senden")}</button>
+						<button type="button" class="c-btn small" disabled={busy || editUser.sessions === 0}
+							onclick={() => editAction(t("{name} auf allen Geräten abmelden?", { name: editUser!.username }), api.admin.logoutUser, t("Auf allen Geräten abgemeldet."))}>
+							{t("Überall abmelden")} ({editUser.sessions})
+						</button>
+						{#if editUser.two_factor}
+							<button type="button" class="c-btn small" disabled={busy}
+								onclick={() => editAction(t("Zwei-Faktor-Anmeldung für {name} ausschalten? Danach reicht wieder das Passwort.", { name: editUser!.username }), api.admin.disableTwoFactor, t("Zwei-Faktor-Anmeldung ausgeschaltet."))}>
+								{t("Zwei-Faktor zurücksetzen")}
+							</button>
+						{/if}
+						{#if editUser.steam_linked}
+							<button type="button" class="c-btn small" disabled={busy}
+								onclick={() => editAction(t("Steam-Verknüpfung von {name} lösen?", { name: editUser!.username }), api.admin.unlinkSteam, t("Steam-Verknüpfung gelöst."))}>
+								{t("Steam lösen")}
+							</button>
+						{/if}
+						<button type="button" class="c-btn small danger" disabled={busy} onclick={deleteEditUser}>{t("Konto löschen")}</button>
+					</div>
+				</div>
+				<div class="c-actions">
+					<button type="button" class="c-btn" onclick={() => (editUser = null)}>{t("Abbrechen")}</button>
+					<button type="submit" class="c-btn primary" disabled={busy}>{t("Speichern")}</button>
+				</div>
+			</form>
+		</div>
+	{/if}
+
 	{#if roleDraft}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="c-modal-backdrop" onmousedown={(e) => e.target === e.currentTarget && (roleDraft = null)}>
@@ -782,6 +906,11 @@
 {/if}
 
 <style lang="scss">
+	.account-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
 	.settings {
 		max-width: 620px;
 		display: flex;

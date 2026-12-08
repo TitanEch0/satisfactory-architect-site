@@ -38,7 +38,8 @@ export type Permission =
 	| "comments.manage"
 	| "sessions.manage"
 	| "factories.feature"
-	| "challenges.manage";
+	| "challenges.manage"
+	| "users.edit";
 
 /** editable site settings (admin panel → Einstellungen) */
 export type SettingKey = "collab_max_clients" | "collab_max_rooms" | "collab_max_rooms_per_user" | "revisions_keep" | "game_versions" | "comment_blocklist" | "new_account_comments";
@@ -463,6 +464,14 @@ export const api = {
 		banUser: (id: number, reason: string) => request<{ ok: true }>("POST", `/admin/users/${id}/ban`, { reason }),
 		unbanUser: (id: number) => request<{ ok: true }>("POST", `/admin/users/${id}/unban`, {}),
 		setUserRole: (id: number, role_id: number | null) => request<{ ok: true }>("POST", `/admin/users/${id}/role`, { role_id }),
+		userDetails: (id: number) => request<{ user: AdminUserDetails }>("GET", `/admin/users/${id}`),
+		updateUser: (id: number, data: { username?: string; email?: string; email_verified?: boolean; bio?: string }) =>
+			request<{ user: AdminUserDetails }>("PUT", `/admin/users/${id}`, data),
+		sendPasswordLink: (id: number) => request<{ ok: boolean }>("POST", `/admin/users/${id}/reset-mail`, {}),
+		disableTwoFactor: (id: number) => request<{ user: AdminUserDetails }>("POST", `/admin/users/${id}/disable-2fa`, {}),
+		unlinkSteam: (id: number) => request<{ user: AdminUserDetails }>("POST", `/admin/users/${id}/unlink-steam`, {}),
+		logoutUser: (id: number) => request<{ user: AdminUserDetails }>("POST", `/admin/users/${id}/logout`, {}),
+		deleteUser: (id: number, confirm: string) => request<{ ok: true }>("DELETE", `/admin/users/${id}`, { confirm }),
 		deleteRating: (factoryId: string, userId: number) => request<RatingSummary>("DELETE", `/admin/factories/${factoryId}/ratings/${userId}`),
 		roles: () => request<{ roles: Role[]; permissions: Record<Permission, string> }>("GET", "/admin/roles"),
 		createRole: (name: string, permissions: Permission[]) => request<{ role: Role }>("POST", "/admin/roles", { name, permissions }),
@@ -528,6 +537,28 @@ export interface AdminUser {
 	last_login_at: number | null;
 	factories: number;
 	public_factories: number;
+}
+
+/** admin panel → Nutzer → Bearbeiten (users.edit) */
+export interface AdminUserDetails {
+	id: number;
+	username: string;
+	email: string;
+	email_verified: boolean;
+	bio: string;
+	created_at: number;
+	last_login_at: number | null;
+	is_superadmin: boolean;
+	role_id: number | null;
+	banned: boolean;
+	ban_reason: string | null;
+	two_factor: boolean;
+	steam_linked: boolean;
+	lang: string;
+	sessions: number;
+	factories: number;
+	comments: number;
+	ratings: number;
 }
 
 export function formatDate(ts: number | null | undefined, withTime = false): string {

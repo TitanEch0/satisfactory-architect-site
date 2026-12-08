@@ -141,6 +141,16 @@ Site side:
   release). Fails closed; action (`signup`/`forgot`) and hostname are checked. Word filter `comment_blocklist` and
   `new_account_comments` (first 24 h) in the admin settings. **Report categories** (`reports.category`) with a filter in the admin tab.
 
+## Admin: edit user accounts (schema v10/v11, `backend/app/useradmin.php`)
+
+- v10: challenges carry `title_en` / `description_en`; both languages are required in the admin form.
+- v11: permission `users.edit` (given to the Administrator role). The users tab shows "Bearbeiten" for accounts the admin may
+  moderate (not yourself, not superadmins, staff only with `roles.manage` – `guard_staff_target`).
+- The dialog changes name, e-mail, the confirmation state and the profile text. A new address must be confirmed again unless the
+  box stays ticked. Actions: send a password link (user's language, 1 hour), log out everywhere, reset two-factor, unlink Steam,
+  delete the account (type the user name; recounts ratings, comments and bookmarks on other people's factories).
+- Every change is written to the admin log (`user.edit`, `user.reset_mail`, `user.logout`, `user.disable_2fa`, `user.unlink_steam`, `user.delete`).
+
 ## Previews, products, link previews
 
 - The browser computes both when saving (`ui/src/lib/community/factoryInsights.ts`, the server has no game data):

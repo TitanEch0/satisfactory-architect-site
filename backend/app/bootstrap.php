@@ -37,6 +37,7 @@ const PERMISSIONS = [
     'sessions.manage'       => 'Gemeinsame Sitzungen einsehen und beenden',
     'factories.feature'     => 'Factories empfehlen (Startseite, „Factory der Woche“)',
     'challenges.manage'     => 'Challenges anlegen, bearbeiten und entscheiden',
+    'users.edit'            => 'Nutzerkonten bearbeiten (Name, E-Mail, Zwei-Faktor, Löschen)',
 ];
 
 /** stored factory versions per factory (older ones are deleted) and the minimum time between two of them */
@@ -429,6 +430,11 @@ function migrate(PDO $pdo): void
         10 => <<<SQL
             ALTER TABLE challenges ADD COLUMN title_en TEXT NOT NULL DEFAULT '';
             ALTER TABLE challenges ADD COLUMN description_en TEXT NOT NULL DEFAULT '';
+        SQL,
+        // admins edit user accounts
+        11 => <<<SQL
+            UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'users.edit')
+                WHERE name = 'Administrator' AND json_valid(permissions);
         SQL,
     ];
     foreach ($steps as $v => $sql) {

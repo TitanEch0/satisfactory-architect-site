@@ -6,6 +6,7 @@ require __DIR__ . '/social.php';
 require __DIR__ . '/extras.php';
 require __DIR__ . '/more.php';
 require __DIR__ . '/team.php';
+require __DIR__ . '/useradmin.php';
 
 /* ================================================================== factories */
 
@@ -1415,8 +1416,8 @@ function h_admin_report_resolve(string $id): never
 
 function h_admin_users(): never
 {
-    $admin = require_perm('users.view', 'users.ban', 'roles.manage');
-    $showEmail = can($admin, 'users.view');
+    $admin = require_perm('users.view', 'users.ban', 'roles.manage', 'users.edit');
+    $showEmail = can($admin, 'users.view') || can($admin, 'users.edit');
     $params = [];
     $where = '1 = 1';
     $search = trim((string) ($_GET['q'] ?? ''));
@@ -1693,6 +1694,13 @@ function dispatch(): never
         ['POST', '/admin/reports/(\d+)/resolve', 'h_admin_report_resolve'],
         ['GET', '/admin/users', 'h_admin_users'],
         ['POST', '/admin/users/(\d+)/ban', 'h_admin_user_ban'],
+        ['GET', '/admin/users/(\d+)', 'h_admin_user_get'],
+        ['PUT', '/admin/users/(\d+)', 'h_admin_user_update'],
+        ['DELETE', '/admin/users/(\d+)', 'h_admin_user_delete'],
+        ['POST', '/admin/users/(\d+)/reset-mail', 'h_admin_user_reset_mail'],
+        ['POST', '/admin/users/(\d+)/disable-2fa', 'h_admin_user_disable_2fa'],
+        ['POST', '/admin/users/(\d+)/unlink-steam', 'h_admin_user_unlink_steam'],
+        ['POST', '/admin/users/(\d+)/logout', 'h_admin_user_logout'],
         ['POST', '/admin/users/(\d+)/unban', 'h_admin_user_unban'],
         ['POST', '/admin/users/(\d+)/role', 'h_admin_user_role'],
         ['GET', '/admin/roles', 'h_admin_roles'],

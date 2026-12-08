@@ -270,4 +270,6 @@ const I18N_EN = [
     'Titel (Englisch)' => 'Title (English)',
     'Beschreibung (Deutsch)' => 'Description (German)',
     'Beschreibung (Englisch)' => 'Description (English)',
+    'Nutzerkonten bearbeiten (Name, E-Mail, Zwei-Faktor, Löschen)' => 'Edit user accounts (name, e-mail, two-factor, delete)',
+    'Zur Bestätigung bitte den Benutzernamen eingeben.' => 'Please enter the user name to confirm.',
 ];
