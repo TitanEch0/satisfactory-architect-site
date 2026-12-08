@@ -69,6 +69,7 @@
 				? await api.updateFactory(existing.id, input)
 				: await api.createFactory(input);
 			linkedFactory.value = { id: res.factory.id, title: res.factory.title, userId: session.user!.id };
+			editorUi.savedNow(data);
 			app.name = res.factory.title;
 			if (res.factory.visibility !== "private" && !res.factory.removed) {
 				existing = res.factory;

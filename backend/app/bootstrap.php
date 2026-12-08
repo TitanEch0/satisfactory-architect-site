@@ -209,6 +209,9 @@ function migrate(PDO $pdo): void
             );
             CREATE INDEX factory_products_item ON factory_products(item_class);
         SQL,
+        4 => <<<SQL
+            ALTER TABLE users ADD COLUMN autosave_seconds INTEGER NOT NULL DEFAULT 0;
+        SQL,
     ];
     foreach ($steps as $v => $sql) {
         if ($version < $v) {
@@ -457,6 +460,7 @@ function user_self(array $u): array
         'role' => !empty($u['role_id']) ? (row('SELECT name FROM roles WHERE id = ?', [$u['role_id']])['name'] ?? null) : null,
         'permissions' => permissions_of($u),
         'is_admin' => permissions_of($u) !== [],   // shows the staff area
+        'autosave_seconds' => (int) ($u['autosave_seconds'] ?? 0),
     ];
 }
 

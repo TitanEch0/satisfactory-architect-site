@@ -342,6 +342,9 @@ function h_collab_token(): never
     json_out(['token' => $payload . '.' . $sig, 'url' => config()['collab_url'], 'expires_at' => $exp]);
 }
 
+/** allowed autosave intervals in seconds (0 = off) */
+const AUTOSAVE_CHOICES = [0, 30, 60, 120, 300, 600];
+
 function validate_password(string $pw): void
 {
     if (mb_strlen($pw) < 8) {
@@ -500,8 +503,17 @@ function h_reset(): never
 function h_account_update(): never
 {
     $u = require_user();
-    $bio = str_in(body(), 'bio', 1000, false, 'Profiltext');
-    q('UPDATE users SET bio = ? WHERE id = ?', [$bio, $u['id']]);
+    $b = body();
+    if (array_key_exists('bio', $b)) {
+        q('UPDATE users SET bio = ? WHERE id = ?', [str_in($b, 'bio', 1000, false, 'Profiltext'), $u['id']]);
+    }
+    if (array_key_exists('autosave_seconds', $b)) {
+        $secs = $b['autosave_seconds'];
+        if (!is_int($secs) || !in_array($secs, AUTOSAVE_CHOICES, true)) {
+            fail(422, 'Ungültiges Intervall für automatisches Speichern.');
+        }
+        q('UPDATE users SET autosave_seconds = ? WHERE id = ?', [$secs, $u['id']]);
+    }
     json_out(['user' => user_self(row('SELECT * FROM users WHERE id = ?', [$u['id']]))]);
 }
 
@@ -683,7 +695,7 @@ function h_factory_update(string $pid): never
         $params[] = json_encode($mods, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
     if (array_key_exists('data', $b)) {
-        rate_limit('save:' . $u['id'], 120, 3600);
+        rate_limit('save:' . $u['id'], 300, 3600);
         [$json, $stats] = validate_factory_data($b['data']);
         array_push($sets, 'data = ?', 'data_size = ?', 'page_count = ?', 'node_count = ?', 'building_count = ?');
         array_push($params, gzencode($json, 6), strlen($json), $stats['page_count'], $stats['node_count'], $stats['building_count']);

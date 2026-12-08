@@ -10,6 +10,7 @@
 	import { linkedFactory, session } from "./session.svelte";
 	import { t } from "./i18n.svelte";
 	import { collabAuth } from "./collab.svelte";
+	import { editorTabs } from "./tabs.svelte";
 
 	interface Props {
 		app: AppState;
@@ -59,17 +60,22 @@
 		try {
 			const meta = (await api.getFactory(id)).factory;
 			if (openId) {
-				const answer = await showConfirmationPrompt(eventStream, {
-					message: t("„{title}“ von {author} öffnen?", { title: meta.title, author: meta.author ?? "" }) + "\n\n" + t("Dein aktueller Arbeitsbereich wird dabei ersetzt. Nicht gespeicherte Änderungen gehen verloren."),
-					confirmLabel: t("Öffnen"),
-					cancelLabel: t("Abbrechen"),
-				});
-				if (answer !== true) return;
+				// own factory that is already open: just switch to its tab (keeps unsaved changes there)
+				const existing = meta.is_owner ? editorTabs.findByFactory(meta.id) : undefined;
+				if (editorTabs.inCollaboration(app)) {
+					editorUi.toast(t("Während einer gemeinsamen Sitzung kannst du keine Tabs wechseln. Verlasse zuerst die Sitzung."), "error", 7000);
+					return;
+				}
+				if (existing) {
+					await editorTabs.switchTo(app, existing.id);
+					editorUi.toast(t("„{title}“ war schon geöffnet", { title: meta.title }));
+					return;
+				}
 				const data = await api.getFactoryData(id, true);
-				app.replaceFromJSON(data);
-				app.name = meta.title;
-				linkedFactory.value = meta.is_owner && session.user ? { id: meta.id, title: meta.title, userId: session.user.id } : null;
-				editorUi.toast(meta.is_owner ? t("„{title}“ geöffnet", { title: meta.title }) : t("Kopie von „{title}“ geöffnet – speichere sie in deinem Profil, um sie zu behalten", { title: meta.title }), "info", 6000);
+				data.name = meta.title;
+				const link = meta.is_owner && session.user ? { id: meta.id, title: meta.title, userId: session.user.id } : null;
+				await editorTabs.open(app, { json: data, title: meta.title, link, saved: !!link });
+				editorUi.toast(meta.is_owner ? t("„{title}“ in neuem Tab geöffnet", { title: meta.title }) : t("Kopie von „{title}“ in neuem Tab geöffnet – speichere sie in deinem Profil, um sie zu behalten", { title: meta.title }), "info", 6000);
 			} else {
 				const data = await api.getFactoryData(id, true);
 				const pages = app.insertPagesFromJSON(data, "external");

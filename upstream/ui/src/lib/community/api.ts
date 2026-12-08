@@ -13,6 +13,8 @@ export interface User {
 	is_superadmin?: boolean;
 	role?: string | null;
 	permissions?: Permission[];
+	/** 0 = off */
+	autosave_seconds?: number;
 }
 
 export type Permission =
@@ -193,7 +195,7 @@ export const api = {
 	forgot: (email: string) => request<{ ok: true }>("POST", "/auth/forgot", { email }),
 	reset: (token: string, password: string) => request<{ ok: true }>("POST", "/auth/reset", { token, password }),
 
-	updateProfile: (bio: string) => request<{ user: User }>("PATCH", "/account", { bio }),
+	updateProfile: (input: { bio?: string; autosave_seconds?: number }) => request<{ user: User }>("PATCH", "/account", input),
 	changeEmail: (email: string, password: string) => request<{ user: User }>("POST", "/account/email", { email, password }),
 	changePassword: (current: string, password: string) => request<{ ok: true }>("POST", "/account/password", { current, password }),
 	deleteAccount: (password: string) => request<{ ok: true }>("POST", "/account/delete", { password }),

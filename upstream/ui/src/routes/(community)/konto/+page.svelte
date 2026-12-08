@@ -13,6 +13,7 @@
 	let tab: "factories" | "settings" = $state("factories");
 
 	let bio = $state("");
+	let autosave = $state(0);
 	let newEmail = $state("");
 	let emailPassword = $state("");
 	let currentPassword = $state("");
@@ -28,6 +29,7 @@
 			return;
 		}
 		bio = session.user.bio;
+		autosave = session.user.autosave_seconds ?? 0;
 		newEmail = session.user.email ?? "";
 		await loadFactories();
 	});
@@ -87,8 +89,19 @@
 		flash(t("Bestätigungs-Mail wurde erneut gesendet. Schau auch im Spam-Ordner nach."));
 	});
 
+	const autosaveChoices = [0, 30, 60, 120, 300, 600];
+	function autosaveLabel(s: number): string {
+		if (s === 0) return t("Aus");
+		return s < 60 ? t("alle {n} Sekunden", { n: s }) : s === 60 ? t("jede Minute") : t("alle {n} Minuten", { n: s / 60 });
+	}
+
+	const saveAutosave = () => run(async () => {
+		session.user = (await api.updateProfile({ autosave_seconds: autosave })).user;
+		flash(autosave ? t("Automatisches Speichern: {label}.", { label: autosaveLabel(autosave) }) : t("Automatisches Speichern ist aus."));
+	});
+
 	const saveBio = () => run(async () => {
-		session.user = (await api.updateProfile(bio)).user;
+		session.user = (await api.updateProfile({ bio })).user;
 		flash(t("Profiltext gespeichert."));
 	});
 
@@ -177,6 +190,20 @@
 		{/if}
 	{:else}
 		<div class="settings">
+			<form class="c-card" onsubmit={(e) => { e.preventDefault(); saveAutosave(); }}>
+				<h2>{t("Editor")}</h2>
+				<label class="c-field">
+					<span>{t("Automatisch speichern")}</span>
+					<select bind:value={autosave}>
+						{#each autosaveChoices as s (s)}
+							<option value={s}>{autosaveLabel(s)}</option>
+						{/each}
+					</select>
+					<span class="c-hint">{t("Speichert Factories, die mit deinem Profil verknüpft sind, automatisch, sobald sie so lange ungespeicherte Änderungen haben. Kopien fremder Factories und neue Tabs speicherst du einmal selbst (Strg+S).")}</span>
+				</label>
+				<div class="c-actions"><button class="c-btn primary" disabled={busy || autosave === (user.autosave_seconds ?? 0)}>{t("Speichern")}</button></div>
+			</form>
+
 			<form class="c-card" onsubmit={(e) => { e.preventDefault(); saveBio(); }}>
 				<h2>{t("Profil")}</h2>
 				<label class="c-field">

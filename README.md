@@ -70,6 +70,19 @@ Site side:
 - `/f/<id>` is rewritten to the API (`h_og_factory`), which serves index.html with Open Graph/Twitter tags for Discord & co.
   Only public and link-shared factories get details.
 
+## Editor tabs and autosave
+
+- Tabs (`ui/src/lib/community/tabs.svelte.ts`, `FactoryTabs.svelte`):
+  - The editor keeps one AppState. Switching a tab stores the workspace as JSON text in IndexedDB (`satisfactory-editor` / `tabs`) and loads the other one.
+  - The active tab stays in upstream's localStorage `app-state`; the tab list is in localStorage `editor-tabs`.
+  - "Im Editor öffnen" opens a new tab; an own factory that is already open is switched to.
+  - Tabs are locked during a collaboration session. The maximum is 12 tabs.
+- Unsaved changes are detected with a content hash. Camera, selection and current page do not count.
+- Autosave:
+  - per user, `users.autosave_seconds` (schema v4: 0/30/60/120/300/600), set under Konto → Einstellungen → Editor;
+  - only for tabs linked to an own factory; saves once a change has been unsaved for that long;
+  - the save rate limit is 300/h.
+
 ## Deploy
 
 1. `bash build-release.sh` -> `release.zip`, `release.sha256`

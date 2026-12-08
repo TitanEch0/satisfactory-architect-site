@@ -145,6 +145,7 @@ const I18N_EN = [
     'Das Passwort ist falsch.' => 'The password is wrong.',
     'Diese E-Mail-Adresse wird bereits verwendet.' => 'This e-mail address is already in use.',
     'Das aktuelle Passwort ist falsch.' => 'The current password is wrong.',
+    'Ungültiges Intervall für automatisches Speichern.' => 'Invalid autosave interval.',
     // admin
     'Nutzer nicht gefunden.' => 'User not found.',
     'Das geht nicht bei deinem eigenen Konto.' => 'You cannot do that to your own account.',

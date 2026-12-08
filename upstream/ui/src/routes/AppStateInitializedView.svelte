@@ -10,6 +10,7 @@
 	import PageView from "$lib/components/PageView/PageView.svelte";
 	import PagesBar from "$lib/components/PagesBar/PagesBar.svelte";
 	import EditorCommunity from "$lib/community/EditorCommunity.svelte";
+	import FactoryTabs from "$lib/community/FactoryTabs.svelte";
 
 	interface Props {
 		app: AppState;
@@ -74,6 +75,7 @@
 <svelte:window onbeforeunload={onBeforeUnload} />
 
 <div class="home">
+	<FactoryTabs {app} {eventStream} />
 	<div class="page-view">
 		{#if app.currentPage}
 			{#key app.currentPage?.id}

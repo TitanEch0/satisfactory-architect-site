@@ -1,16 +1,10 @@
 <script lang="ts">
 	// Links on the right of the editor's pages bar: saved-factory status, community list, account.
-	import { editorUi } from "./editorUi.svelte";
-	import { linkedFactory, session } from "./session.svelte";
+	import { session } from "./session.svelte";
 	import { i18n, t } from "./i18n.svelte";
 </script>
 
 <div class="community-links">
-	{#if editorUi.canQuickSave && linkedFactory.value}
-		<button class="link save" title={t("In deinem Profil speichern (Strg+S)")} onclick={() => editorUi.dialog = "save"}>
-			☁ <span class="title">{linkedFactory.value.title}</span>
-		</button>
-	{/if}
 	<a class="link" href="/factories" data-sveltekit-reload>{t("Community")}</a>
 	{#if session.user}
 		<a class="link" href="/konto" data-sveltekit-reload title={t("Meine Factories")}>{session.user.username}</a>
@@ -39,15 +33,5 @@
 		&:hover {
 			background-color: var(--pages-bar-button-hover-background-color);
 		}
-	}
-	.save {
-		color: var(--background-600);
-		display: flex;
-		gap: 4px;
-	}
-	.title {
-		max-width: 180px;
-		overflow: hidden;
-		text-overflow: ellipsis;
 	}
 </style>
