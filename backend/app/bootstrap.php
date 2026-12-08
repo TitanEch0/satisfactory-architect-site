@@ -436,6 +436,40 @@ function migrate(PDO $pdo): void
             UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'users.edit')
                 WHERE name = 'Administrator' AND json_valid(permissions);
         SQL,
+        // devices, timed bans, warnings, internal notes, announcements, daily view counts
+        12 => <<<SQL
+            ALTER TABLE sessions ADD COLUMN user_agent TEXT NOT NULL DEFAULT '';
+            ALTER TABLE sessions ADD COLUMN ip TEXT NOT NULL DEFAULT '';
+            ALTER TABLE users ADD COLUMN banned_until INTEGER;
+            CREATE INDEX users_banned_until ON users(banned_until) WHERE banned_until IS NOT NULL;
+            ALTER TABLE users ADD COLUMN admin_note TEXT NOT NULL DEFAULT '';
+            CREATE TABLE user_warnings (
+                id INTEGER PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                admin_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                reason TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+            CREATE INDEX user_warnings_user ON user_warnings(user_id);
+            CREATE TABLE announcements (
+                id INTEGER PRIMARY KEY,
+                text_de TEXT NOT NULL,
+                text_en TEXT NOT NULL,
+                link_url TEXT,
+                level TEXT NOT NULL DEFAULT 'info',
+                starts_at INTEGER NOT NULL,
+                ends_at INTEGER,
+                created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                created_at INTEGER NOT NULL
+            );
+            CREATE TABLE factory_daily (
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                day INTEGER NOT NULL,
+                views INTEGER NOT NULL DEFAULT 0,
+                copies INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (factory_id, day)
+            ) WITHOUT ROWID;
+        SQL,
     ];
     foreach ($steps as $v => $sql) {
         if ($version < $v) {
@@ -704,8 +738,10 @@ function start_session(int $userId): void
 {
     $token = random_token();
     $now = time();
-    q('INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, ?, ?)',
-        [hash('sha256', $token), $userId, $now, $now + SESSION_DAYS * 86400, $now]);
+    // browser and shortened IP address: shown to the user under "Angemeldete Geräte"
+    q('INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen_at, user_agent, ip) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [hash('sha256', $token), $userId, $now, $now + SESSION_DAYS * 86400, $now,
+            mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), function_exists('short_ip') ? short_ip(client_ip()) : '']);
     q('DELETE FROM sessions WHERE expires_at < ?', [$now]);
     q('UPDATE users SET last_login_at = ? WHERE id = ?', [$now, $userId]);
     set_session_cookie($token);
@@ -770,9 +806,10 @@ function send_mail(string $to, string $subject, string $text): bool
         ]);
         try {
             smtp_send($cfg, $from, $to, $message);
+            mail_status(true);
             return true;
         } catch (Throwable $e) {
-            error_log('[satisfactory] smtp mail to ' . $to . ' failed: ' . $e->getMessage());
+            mail_status(false, 'SMTP: ' . $e->getMessage());
             return false;
         }
     }
@@ -785,10 +822,42 @@ function send_mail(string $to, string $subject, string $text): bool
         'Auto-Submitted' => 'auto-generated',
     ];
     $ok = mail($to, $encodedSubject, $body, $headers, '-f' . $from);
-    if (!$ok) {
-        error_log('[satisfactory] mail to ' . $to . ' failed (no smtp_password in config.php, sendmail refused): ' . $subject);
-    }
+    mail_status($ok, $ok ? '' : 'mail() refused (no smtp_password in config.php): ' . $subject);
     return $ok;
+}
+
+/** last successful / failed e-mail for the system status (never with the recipient) */
+function mail_status(bool $ok, string $error = ''): void
+{
+    try {
+        $set = fn (string $k, string $v) => q('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [$k, $v, time()]);
+        if ($ok) {
+            $set('mail_last_ok', (string) time());
+        } else {
+            $set('mail_last_fail', (string) time());
+            $set('mail_last_error', mb_substr($error, 0, 300));
+            app_error('mail: ' . $error);
+        }
+    } catch (Throwable) {
+        // status only
+    }
+}
+
+/** PHP error log + data/errors.log (shown in the admin "System" tab, rotated at 256 KB) */
+function app_error(string $message): void
+{
+    error_log('[satisfactory] ' . $message);
+    $file = APP_ROOT . '/data/errors.log';
+    if (is_file($file) && filesize($file) > 262144) {
+        @rename($file, $file . '.1');
+    }
+    $line = date('c') . "\t" . str_replace(["\r", "\n", "\t"], ' ', mb_substr($message, 0, 1000)) . "\n";
+    $new = !is_file($file);
+    @file_put_contents($file, $line, FILE_APPEND | LOCK_EX);
+    if ($new) {
+        @chmod($file, 0600);
+    }
 }
 
 /** Minimal SMTP client: STARTTLS (or implicit TLS) + AUTH LOGIN. Error messages never contain the credentials. */

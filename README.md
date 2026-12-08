@@ -151,6 +151,29 @@ Site side:
   delete the account (type the user name; recounts ratings, comments and bookmarks on other people's factories).
 - Every change is written to the admin log (`user.edit`, `user.reset_mail`, `user.logout`, `user.disable_2fa`, `user.unlink_steam`, `user.delete`).
 
+## Operations, schema v12 (`backend/app/ops.php`)
+
+- **Signed-in devices**: `sessions.user_agent` + `sessions.ip` (shortened: last IPv4 octet / IPv6 after 4 groups removed), stored at login.
+  "Meine Factories → Einstellungen → Angemeldete Geräte" (`DeviceSessions.svelte`): `/api/account/sessions`, end one (id = first 16 hex
+  of the token hash) or all others. Mentioned on the privacy page.
+- **Security e-mails** (`security_mail()`, sent after the response, only to confirmed addresses, in the user's language): password changed
+  (also via reset link), e-mail changed (to the old address, new one masked), two-factor on/off, Steam linked/unlinked, and admin changes
+  (name, e-mail, profile text, two-factor reset, Steam unlinked, logged out everywhere – not the internal note).
+- **Timed bans**: `users.banned_until`; ban dialog with 1–365 days or "until lifted". `lift_expired_bans()` runs at the start of every API
+  request (indexed query) and logs `user.unban` "Sperre abgelaufen" with no admin. The login message names the end date.
+- **Warnings** (`user_warnings`, permission `users.ban`): notification type `warning` (no actor, not switchable) + e-mail; count in the users
+  list, list with delete in the edit dialog.
+- **Internal note** `users.admin_note` (edit dialog, `users.edit`; shown as 📝 chip to `users.edit`/`users.ban`).
+- **Bulk actions** in the admin factories/reports tabs: checkboxes + bar; runs the single endpoints one by one (each logged).
+- **Announcement banner** (`announcements`, Einstellungen tab, `settings.manage`): DE/EN text, optional link (`/…` or `https://`), info/warning,
+  start/end. `/api/me` → `announcement` (newest running one). `AnnouncementBanner.svelte` under the community header and floating in the
+  editor; closed per browser in localStorage `announcement-dismissed`.
+- **System tab** (`/api/admin/system`, `settings.manage`): version/schema/PHP/SQLite, DB size, free disk, deploy backups, collab server
+  reachability, mail status (`settings` keys `mail_last_ok/_fail/_error`, recipient never stored), digest run, last 40 entries of
+  `data/errors.log` (written by `app_error()`, rotated at 256 KB), test mail, clear log.
+- **Views per week** (`factory_daily`, day = unix day; pruned after 400 days in the background job): counted with the existing view/copy
+  counters; `/api/factories/<id>/stats` for owner and co-authors, card "Aufrufe" on the factory page (`FactoryViewStats.svelte`).
+
 ## Previews, products, link previews
 
 - The browser computes both when saving (`ui/src/lib/community/factoryInsights.ts`, the server has no game data):

@@ -31,7 +31,10 @@
 	</p>
 	<p>
 		For logging in we set a technically necessary cookie (<code>sa_session</code>, valid for 30 days) that contains only a random session ID.
-		There are no tracking or advertising cookies and no analytics services.
+		There are no tracking or advertising cookies and no analytics services. With each sign-in we store the browser identifier and a shortened IP address
+		(last part removed, e.g. 203.0.113.x) so that you can see your signed-in devices under "My factories → Settings" and log them out; this data is deleted
+		when you log out or the sign-in expires (after 30 days without use at the latest). We e-mail you when the password, e-mail address, two-factor login or
+		Steam link of your account changes. For the creator's statistics we count views and editor openings of a factory per day, without any data about the visitors.
 	</p>
 
 	<h2>Factories</h2>
@@ -162,7 +165,11 @@
 	</p>
 	<p>
 		Für die Anmeldung setzen wir ein technisch notwendiges Cookie (<code>sa_session</code>, 30 Tage gültig), das nur eine zufällige Sitzungskennung enthält.
-		Es gibt keine Tracking- oder Werbe-Cookies und keine Analyse-Dienste.
+		Es gibt keine Tracking- oder Werbe-Cookies und keine Analyse-Dienste. Zu jeder Anmeldung speichern wir die Browser-Kennung und eine gekürzte IP-Adresse
+		(letzter Teil entfernt, z. B. 203.0.113.x), damit du unter „Meine Factories → Einstellungen“ deine angemeldeten Geräte sehen und abmelden kannst; diese Daten
+		werden mit dem Abmelden oder dem Ablauf der Anmeldung gelöscht (spätestens nach 30 Tagen ohne Nutzung). Ändern sich Passwort, E-Mail-Adresse,
+		Zwei-Faktor-Anmeldung oder Steam-Verknüpfung deines Kontos, schicken wir dir eine E-Mail. Für die Statistik der Ersteller zählen wir Aufrufe und
+		Öffnungen einer Factory im Editor pro Tag, ohne Daten über die Besucher.
 	</p>
 
 	<h2>Factories</h2>

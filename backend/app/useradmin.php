@@ -26,6 +26,9 @@ function admin_user_out(array $u): array
         'role_id' => $u['role_id'] !== null ? (int) $u['role_id'] : null,
         'banned' => $u['banned_at'] !== null,
         'ban_reason' => $u['ban_reason'],
+        'banned_until' => !empty($u['banned_until']) ? (int) $u['banned_until'] : null,
+        'admin_note' => (string) ($u['admin_note'] ?? ''),
+        'warnings' => user_warnings($id),
         'two_factor' => !empty($u['totp_enabled_at']),
         'steam_linked' => !empty($u['steam_id']),
         'lang' => $u['lang'] ?? 'de',
@@ -51,7 +54,7 @@ function h_admin_user_get(string $id): never
     json_out(['user' => admin_user_out(find_user($id))]);
 }
 
-/** body {username?, email?, email_verified?, bio?} */
+/** body {username?, email?, email_verified?, bio?, admin_note?} – the account owner gets a security e-mail (not for the note) */
 function h_admin_user_update(string $id): never
 {
     [$admin, $u] = editable_user($id);
@@ -59,6 +62,7 @@ function h_admin_user_update(string $id): never
     $sets = [];
     $params = [];
     $changes = [];
+    $told = [];   // [German, English] for the security e-mail
     if (array_key_exists('username', $b)) {
         $name = str_in($b, 'username', 24, true, 'Benutzername');
         if (!preg_match('/^[A-Za-z0-9_\-]{3,24}$/', $name)) {
@@ -71,6 +75,7 @@ function h_admin_user_update(string $id): never
             $sets[] = 'username = ?';
             $params[] = $name;
             $changes[] = 'Name: ' . $u['username'] . ' → ' . $name;
+            $told[] = ['Benutzername in „' . $name . '“', 'user name to "' . $name . '"'];
         }
     }
     $emailChanged = false;
@@ -87,6 +92,7 @@ function h_admin_user_update(string $id): never
             $params[] = $email;
             $emailChanged = true;
             $changes[] = 'E-Mail geändert';
+            $told[] = ['E-Mail-Adresse in ' . mask_email($email), 'e-mail address to ' . mask_email($email)];
         }
     }
     if (array_key_exists('email_verified', $b)) {
@@ -109,12 +115,26 @@ function h_admin_user_update(string $id): never
             $sets[] = 'bio = ?';
             $params[] = $bio;
             $changes[] = 'Profiltext geändert';
+            $told[] = ['Profiltext', 'profile text'];
+        }
+    }
+    if (array_key_exists('admin_note', $b)) {
+        $note = str_in($b, 'admin_note', 2000, false, 'Interne Notiz');
+        if ($note !== (string) $u['admin_note']) {
+            $sets[] = 'admin_note = ?';
+            $params[] = $note;
+            $changes[] = 'Interne Notiz geändert';
         }
     }
     if ($sets) {
         $params[] = $u['id'];
         q('UPDATE users SET ' . implode(', ', $sets) . ' WHERE id = ?', $params);
         admin_log($admin, 'user.edit', $u['username'], implode(', ', $changes));
+        if ($told) {
+            $what = [implode(', ', array_column($told, 0)), implode(', ', array_column($told, 1))];
+            // an e-mail change goes to the old address, which was the confirmed one
+            security_mail($u, 'admin', ['what' => $what], $emailChanged && $u['email_verified_at'] !== null ? $u['email'] : null);
+        }
     }
     json_out(['user' => admin_user_out(find_user($id))]);
 }
@@ -140,6 +160,7 @@ function h_admin_user_disable_2fa(string $id): never
     [$admin, $u] = editable_user($id);
     q('UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_recovery_json = ?, totp_last_step = 0 WHERE id = ?', ['[]', $u['id']]);
     admin_log($admin, 'user.disable_2fa', $u['username']);
+    security_mail($u, 'admin', ['what' => ['Zwei-Faktor-Anmeldung ausgeschaltet', 'two-factor login turned off']]);
     json_out(['user' => admin_user_out(find_user($id))]);
 }
 
@@ -148,6 +169,7 @@ function h_admin_user_unlink_steam(string $id): never
     [$admin, $u] = editable_user($id);
     q('UPDATE users SET steam_id = NULL WHERE id = ?', [$u['id']]);
     admin_log($admin, 'user.unlink_steam', $u['username']);
+    security_mail($u, 'admin', ['what' => ['Steam-Verknüpfung gelöst', 'Steam account unlinked']]);
     json_out(['user' => admin_user_out(find_user($id))]);
 }
 
@@ -156,6 +178,7 @@ function h_admin_user_logout(string $id): never
     [$admin, $u] = editable_user($id);
     q('DELETE FROM sessions WHERE user_id = ?', [$u['id']]);
     admin_log($admin, 'user.logout', $u['username']);
+    security_mail($u, 'admin', ['what' => ['auf allen Geräten abgemeldet', 'logged out on all devices']]);
     json_out(['user' => admin_user_out(find_user($id))]);
 }
 

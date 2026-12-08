@@ -7,6 +7,7 @@ require __DIR__ . '/extras.php';
 require __DIR__ . '/more.php';
 require __DIR__ . '/team.php';
 require __DIR__ . '/useradmin.php';
+require __DIR__ . '/ops.php';
 
 /* ================================================================== factories */
 
@@ -452,6 +453,7 @@ function h_me(): never
         'feed_unread' => $u ? feed_unread($u) : 0,
         'notifications_unread' => $u ? notifications_unread($u) : 0,
         'turnstile_sitekey' => turnstile_enabled() ? config()['turnstile_sitekey'] : null,
+        'announcement' => active_announcement(),
     ]);
 }
 
@@ -550,7 +552,7 @@ function h_login(): never
         fail(401, 'Benutzername/E-Mail oder Passwort ist falsch.');
     }
     if ($u['banned_at'] !== null) {
-        fail(403, $u['ban_reason'] ? t('Dieses Konto wurde gesperrt. Grund: {reason}', ['reason' => $u['ban_reason']]) : 'Dieses Konto wurde gesperrt.');
+        fail(403, ban_message($u));
     }
     if (password_needs_rehash($u['password_hash'], PASSWORD_DEFAULT)) {
         q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $u['id']]);
@@ -646,6 +648,7 @@ function h_reset(): never
     q('UPDATE users SET password_hash = ?, email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?',
         [password_hash($password, PASSWORD_DEFAULT), time(), $uid]);
     q('DELETE FROM sessions WHERE user_id = ?', [$uid]);
+    security_mail(row('SELECT * FROM users WHERE id = ?', [$uid]), 'password');
     if (!empty(row('SELECT totp_enabled_at FROM users WHERE id = ?', [$uid])['totp_enabled_at'])) {
         json_out(['ok' => true, 'login_required' => true]);   // two-factor: log in normally with the new password
     }
@@ -696,6 +699,9 @@ function h_account_email(): never
     }
     rate_limit('email-change:' . $u['id'], 5, 3600);
     q('UPDATE users SET email = ?, email_verified_at = NULL WHERE id = ?', [$email, $u['id']]);
+    if ($u['email_verified_at'] !== null && mb_strtolower($u['email']) !== mb_strtolower($email)) {
+        security_mail($u, 'email', ['email' => mask_email($email)], $u['email']);   // to the old address
+    }
     $u = row('SELECT * FROM users WHERE id = ?', [$u['id']]);
     send_verification_mail($u);
     json_out(['user' => user_self($u)]);
@@ -712,6 +718,7 @@ function h_account_password(): never
     validate_password($password);
     q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $u['id']]);
     q('DELETE FROM sessions WHERE user_id = ?', [$u['id']]);
+    security_mail($u, 'password');
     start_session((int) $u['id']);
     json_out(['ok' => true]);
 }
@@ -811,6 +818,7 @@ function h_factory_get(string $pid): never
     $isOwner = $u !== null && (int) $u['id'] === (int) $f['user_id'];
     if (!$isOwner && rate_allow('view:' . $pid . ':' . client_ip(), 1, 86400)) {
         q('UPDATE factories SET views = views + 1 WHERE id = ?', [$f['id']]);
+        count_daily((int) $f['id'], 'views');
         $f['views']++;
     }
     $meta = factory_meta($f, $u);
@@ -850,6 +858,7 @@ function h_factory_data(string $pid): never
     $isOwner = $u !== null && (int) $u['id'] === (int) $f['user_id'];
     if (!$isOwner && isset($_GET['open']) && rate_allow('copy:' . $pid . ':' . client_ip(), 1, 86400)) {
         q('UPDATE factories SET copies = copies + 1 WHERE id = ?', [$f['id']]);
+        count_daily((int) $f['id'], 'copies');
     }
     $json = gzdecode($f['data']);
     http_response_code(200);
@@ -1252,7 +1261,7 @@ function h_og_factory(string $pid): never
             $meta = implode("\n\t\t", $tags);
         }
     } catch (Throwable $ex) {
-        error_log('[satisfactory] og: ' . $ex->getMessage());
+        app_error('og: ' . $ex->getMessage());
     }
     if ($meta !== '') {
         $index = preg_replace('#<title>.*?</title>#s', '', $index, 1);
@@ -1418,6 +1427,7 @@ function h_admin_users(): never
 {
     $admin = require_perm('users.view', 'users.ban', 'roles.manage', 'users.edit');
     $showEmail = can($admin, 'users.view') || can($admin, 'users.edit');
+    $showNote = can($admin, 'users.edit') || can($admin, 'users.ban');
     $params = [];
     $where = '1 = 1';
     $search = trim((string) ($_GET['q'] ?? ''));
@@ -1427,7 +1437,8 @@ function h_admin_users(): never
     }
     $rows = q("SELECT u.*, r.name AS role_name,
             (SELECT COUNT(*) FROM factories f WHERE f.user_id = u.id) AS factories,
-            (SELECT COUNT(*) FROM factories f WHERE f.user_id = u.id AND f.visibility = 'public') AS public_factories
+            (SELECT COUNT(*) FROM factories f WHERE f.user_id = u.id AND f.visibility = 'public') AS public_factories,
+            (SELECT COUNT(*) FROM user_warnings w WHERE w.user_id = u.id) AS warnings
         FROM users u LEFT JOIN roles r ON r.id = u.role_id WHERE $where ORDER BY u.id DESC LIMIT 200", $params)->fetchAll();
     json_out(['users' => array_map(fn ($r) => [
         'id' => (int) $r['id'], 'username' => $r['username'], 'email' => $showEmail ? $r['email'] : null,
@@ -1435,6 +1446,9 @@ function h_admin_users(): never
         'is_superadmin' => is_superadmin($r),
         'role_id' => $r['role_id'] !== null ? (int) $r['role_id'] : null, 'role' => $r['role_name'],
         'banned' => $r['banned_at'] !== null, 'ban_reason' => $r['ban_reason'],
+        'banned_until' => $r['banned_until'] !== null ? (int) $r['banned_until'] : null,
+        'warnings' => (int) $r['warnings'],
+        'admin_note' => $showNote ? $r['admin_note'] : null,
         'created_at' => (int) $r['created_at'], 'last_login_at' => $r['last_login_at'] !== null ? (int) $r['last_login_at'] : null,
         'factories' => (int) $r['factories'], 'public_factories' => (int) $r['public_factories'],
     ], $rows)]);
@@ -1468,10 +1482,15 @@ function h_admin_user_ban(string $id): never
     $admin = require_perm('users.ban');
     $u = find_user($id);
     guard_staff_target($admin, $u);
-    $reason = str_in(body(), 'reason', 500, true, 'Grund');
-    q('UPDATE users SET banned_at = ?, ban_reason = ? WHERE id = ?', [time(), $reason, $u['id']]);
+    $b = body();
+    $reason = str_in($b, 'reason', 500, true, 'Grund');
+    $days = $b['days'] ?? 0;   // 0 = until lifted by hand
+    if (!is_int($days) || !in_array($days, BAN_DAYS, true)) {
+        fail(422, 'Ungültige Dauer.');
+    }
+    q('UPDATE users SET banned_at = ?, ban_reason = ?, banned_until = ? WHERE id = ?', [time(), $reason, $days > 0 ? time() + $days * 86400 : null, $u['id']]);
     q('DELETE FROM sessions WHERE user_id = ?', [$u['id']]);
-    admin_log($admin, 'user.ban', $u['username'], $reason);
+    admin_log($admin, 'user.ban', $u['username'], $reason . ($days > 0 ? " ($days " . ($days === 1 ? 'Tag' : 'Tage') . ')' : ''));
     json_out(['ok' => true]);
 }
 
@@ -1480,7 +1499,7 @@ function h_admin_user_unban(string $id): never
     $admin = require_perm('users.ban');
     $u = find_user($id);
     guard_staff_target($admin, $u);
-    q('UPDATE users SET banned_at = NULL, ban_reason = NULL WHERE id = ?', [$u['id']]);
+    q('UPDATE users SET banned_at = NULL, ban_reason = NULL, banned_until = NULL WHERE id = ?', [$u['id']]);
     admin_log($admin, 'user.unban', $u['username']);
     json_out(['ok' => true]);
 }
@@ -1585,6 +1604,11 @@ function dispatch(): never
     // CSRF: state-changing requests must carry the custom header (cross-site forms cannot set it, CORS is not allowed)
     if ($method !== 'GET' && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'satisfactory') {
         json_out(['error' => t('Ungültige Anfrage.')], 400);
+    }
+    try {
+        lift_expired_bans();
+    } catch (Throwable $e) {
+        app_error('lift bans: ' . $e->getMessage());
     }
 
     $routes = [
@@ -1701,6 +1725,20 @@ function dispatch(): never
         ['POST', '/admin/users/(\d+)/disable-2fa', 'h_admin_user_disable_2fa'],
         ['POST', '/admin/users/(\d+)/unlink-steam', 'h_admin_user_unlink_steam'],
         ['POST', '/admin/users/(\d+)/logout', 'h_admin_user_logout'],
+        ['POST', '/admin/users/(\d+)/warn', 'h_admin_user_warn'],
+        ['DELETE', '/admin/warnings/(\d+)', 'h_admin_warning_delete'],
+        ['GET', '/account/sessions', 'h_account_sessions'],
+        ['POST', '/account/sessions/others', 'h_account_sessions_others'],
+        ['DELETE', '/account/sessions/([a-f0-9]{16})', 'h_account_session_delete'],
+        ['GET', '/admin/announcements', 'h_admin_announcements'],
+        ['POST', '/admin/announcements', 'h_admin_announcement_create'],
+        ['PUT', '/admin/announcements/(\d+)', 'h_admin_announcement_update'],
+        ['POST', '/admin/announcements/(\d+)/end', 'h_admin_announcement_end'],
+        ['DELETE', '/admin/announcements/(\d+)', 'h_admin_announcement_delete'],
+        ['GET', '/admin/system', 'h_admin_system'],
+        ['POST', '/admin/system/test-mail', 'h_admin_system_test_mail'],
+        ['POST', '/admin/system/clear-errors', 'h_admin_system_clear_errors'],
+        ['GET', '/factories/([A-Za-z0-9]{10})/stats', 'h_factory_stats'],
         ['POST', '/admin/users/(\d+)/unban', 'h_admin_user_unban'],
         ['POST', '/admin/users/(\d+)/role', 'h_admin_user_role'],
         ['GET', '/admin/roles', 'h_admin_roles'],
@@ -1729,7 +1767,7 @@ function dispatch(): never
     } catch (HttpError $e) {
         json_out(['error' => $e->getMessage()] + $e->extra, $e->status);
     } catch (Throwable $e) {
-        error_log('[satisfactory] ' . $e::class . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+        app_error($e::class . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine() . ' (' . $method . ' ' . $path . ')');
         json_out(['error' => t('Interner Fehler. Bitte versuche es später erneut.')], 500);
     }
 }

@@ -524,6 +524,7 @@ function h_2fa_enable(): never
     $codes = recovery_codes();
     q('UPDATE users SET totp_enabled_at = ?, totp_last_step = ?, totp_recovery_json = ? WHERE id = ?',
         [time(), $step, json_encode(array_map(fn ($c) => hash('sha256', $c), $codes)), $u['id']]);
+    security_mail($u, '2fa_on');
     json_out(['recovery_codes' => $codes, 'user' => user_self(row('SELECT * FROM users WHERE id = ?', [$u['id']]))]);
 }
 
@@ -534,6 +535,7 @@ function h_2fa_disable(): never
         fail(403, 'Das Passwort ist falsch.');
     }
     q('UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_recovery_json = ?, totp_last_step = 0 WHERE id = ?', ['[]', $u['id']]);
+    security_mail($u, '2fa_off');
     json_out(['user' => user_self(row('SELECT * FROM users WHERE id = ?', [$u['id']]))]);
 }
 

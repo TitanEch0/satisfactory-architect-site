@@ -4,6 +4,7 @@
 	import { session } from "$lib/community/session.svelte";
 	import { i18n, t } from "$lib/community/i18n.svelte";
 	import { changelogSeen, latestChangelogId } from "$lib/community/changelog";
+	import AnnouncementBanner from "$lib/community/AnnouncementBanner.svelte";
 	import { darkTheme } from "$lib/datamodel/globals.svelte";
 	import { onMount, type Snippet } from "svelte";
 
@@ -133,6 +134,7 @@
 			</nav>
 		{/if}
 	</header>
+	<AnnouncementBanner />
 
 	<main>
 		{@render children()}

@@ -41,6 +41,7 @@
 			case "update": return t("{name} hat „{title}“ aktualisiert", { name: actor, title });
 			case "reply": return t("{name} hat auf deinen Kommentar zu „{title}“ geantwortet", { name: actor, title });
 			case "mention": return t("{name} hat dich bei „{title}“ erwähnt", { name: actor, title });
+			case "warning": return t("Verwarnung vom Team: {reason}", { reason: n.data.reason ?? "" });
 			case "challenge": {
 				const challenge = (i18n.lang === "en" ? n.data.challenge_en : null) ?? n.data.challenge ?? "";
 				return n.data.won
@@ -51,7 +52,7 @@
 		}
 	}
 
-	const icons: Record<string, string> = { comment: "💬", reply: "↩", mention: "@", rating: "★", follow: "👤", derivative: "↳", invite: "🤝", featured: "🏆", challenge: "🏁", coauthor: "✍", update: "⟳" };
+	const icons: Record<string, string> = { comment: "💬", reply: "↩", mention: "@", rating: "★", follow: "👤", derivative: "↳", invite: "🤝", featured: "🏆", challenge: "🏁", coauthor: "✍", update: "⟳", warning: "⚠" };
 
 	function expired(n: Notification): boolean {
 		return n.type === "invite" && !!n.data.expires_at && n.data.expires_at * 1000 < Date.now();

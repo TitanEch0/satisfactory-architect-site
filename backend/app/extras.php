@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 /* ================================================================== notifications */
 
-const NOTIFICATION_TYPES = ['comment', 'reply', 'mention', 'rating', 'follow', 'derivative', 'invite', 'featured', 'challenge', 'coauthor', 'update'];
+const NOTIFICATION_TYPES = ['comment', 'reply', 'mention', 'rating', 'follow', 'derivative', 'invite', 'featured', 'challenge', 'coauthor', 'update', 'warning'];
 const MAX_NOTIFICATIONS_PER_USER = 200;
 
 /**
@@ -127,8 +127,9 @@ function maybe_send_digests(): void
         }
         try {
             purge_old_trash();
+            prune_daily_counts();
         } catch (Throwable $e) {
-            error_log('[satisfactory] trash purge failed: ' . $e->getMessage());
+            app_error('trash purge failed: ' . $e->getMessage());
         }
         $week = time() - 7 * 86400;
         $users = q('SELECT * FROM users u WHERE digest_weekly = 1 AND email_verified_at IS NOT NULL AND banned_at IS NULL AND digest_sent_at < ?
@@ -137,7 +138,7 @@ function maybe_send_digests(): void
             try {
                 send_digest($u);
             } catch (Throwable $e) {
-                error_log('[satisfactory] digest for #' . $u['id'] . ' failed: ' . $e->getMessage());
+                app_error('digest for #' . $u['id'] . ' failed: ' . $e->getMessage());
             }
         }
     });

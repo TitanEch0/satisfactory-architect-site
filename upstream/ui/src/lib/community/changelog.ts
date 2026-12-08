@@ -28,6 +28,18 @@ export const BASE = {
 
 export const CHANGELOG: ChangelogEntry[] = [
 	{
+		id: 12,
+		date: "2026-12-08",
+		title: { de: "Angemeldete Geräte, Sicherheits-Mails und Aufrufe-Statistik", en: "Signed-in devices, security e-mails and view statistics" },
+		items: [
+			{ de: "Angemeldete Geräte: In den Einstellungen siehst du, wo du angemeldet bist, und kannst einzelne Geräte oder alle anderen abmelden.", en: "Signed-in devices: the settings show where you are signed in, and you can log out single devices or all others." },
+			{ de: "Sicherheits-Mails: Ändern sich Passwort, E-Mail-Adresse, Zwei-Faktor-Anmeldung oder Steam-Verknüpfung, bekommst du eine E-Mail (bei einer neuen Adresse an die alte).", en: "Security e-mails: you get an e-mail when your password, e-mail address, two-factor login or Steam link changes (to the old address for a new one)." },
+			{ de: "Aufrufe pro Woche: Auf der Seite deiner Factory siehst du, wie oft sie angesehen und im Editor geöffnet wurde.", en: "Views per week: your factory's page shows how often it was viewed and opened in the editor." },
+			{ de: "Ankündigungen vom Team erscheinen als Hinweis oben auf der Seite und lassen sich wegklicken.", en: "Announcements from the team appear as a notice at the top of the page and can be closed." },
+			{ de: "Für das Team: Konten bearbeiten, befristete Sperren, Verwarnungen, interne Notizen, Sammelaktionen und ein System-Status.", en: "For the team: edit accounts, timed bans, warnings, internal notes, bulk actions and a system status." },
+		],
+	},
+	{
 		id: 11,
 		date: "2026-12-08",
 		title: { de: "Papierkorb, Co-Autoren, Bauliste, Bestenliste und Steam-Login", en: "Trash, co-authors, building list, leaderboard and Steam login" },

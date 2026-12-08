@@ -16,6 +16,7 @@
 	import { altRecipe } from "$lib/community/altRecipes";
 	import CoauthorManager from "$lib/community/CoauthorManager.svelte";
 	import ReportCategorySelect from "$lib/community/ReportCategorySelect.svelte";
+	import FactoryViewStats from "$lib/community/FactoryViewStats.svelte";
 	import type { ReportCategory } from "$lib/community/api";
 
 	const id = $derived(page.params.id ?? "");
@@ -586,6 +587,10 @@
 							<button class="c-btn link small" onclick={() => (reporting = true)}>{t("Factory melden")}</button>
 						{/if}
 					</div>
+				{/if}
+
+				{#if factory.can_edit}
+					{#key factory.id}<FactoryViewStats factoryId={factory.id} />{/key}
 				{/if}
 
 				{#if session.can("factories.remove") || session.can("ratings.manage") || session.can("factories.feature")}

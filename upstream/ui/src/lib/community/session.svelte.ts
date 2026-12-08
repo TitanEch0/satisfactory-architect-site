@@ -1,5 +1,5 @@
 import { browser } from "$app/environment";
-import { api, type Permission, type User } from "./api";
+import { api, type ActiveAnnouncement, type Permission, type User } from "./api";
 import { i18n, type Lang } from "./i18n.svelte";
 import { LocalStorageState } from "$lib/localStorageState.svelte";
 
@@ -20,6 +20,8 @@ class Session {
 	notificationsUnread = $state(0);
 	/** Cloudflare Turnstile site key (registration, password reset); null = not set up */
 	turnstileSitekey: string | null = $state(null);
+	/** banner from the admin panel (Einstellungen → Ankündigung) */
+	announcement: ActiveAnnouncement | null = $state(null);
 	loaded = $state(false);
 	private pending: Promise<void> | null = null;
 
@@ -38,6 +40,7 @@ class Session {
 				this.feedUnread = res.feed_unread ?? 0;
 				this.notificationsUnread = res.notifications_unread ?? 0;
 				this.turnstileSitekey = res.turnstile_sitekey ?? null;
+				this.announcement = res.announcement ?? null;
 			})
 			.catch((e) => {
 				console.error("Could not load session", e);

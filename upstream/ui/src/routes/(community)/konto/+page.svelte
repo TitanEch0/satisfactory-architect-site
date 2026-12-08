@@ -12,6 +12,7 @@
 	import AltRecipePicker from "$lib/community/AltRecipePicker.svelte";
 	import TwoFactorSettings from "$lib/community/TwoFactorSettings.svelte";
 	import NotifySettings from "$lib/community/NotifySettings.svelte";
+	import DeviceSessions from "$lib/community/DeviceSessions.svelte";
 	import type { Collection } from "$lib/community/api";
 
 	let factories: FactoryMeta[] = $state([]);
@@ -470,6 +471,8 @@
 			</form>
 
 			<TwoFactorSettings />
+
+			<DeviceSessions />
 
 			<div class="c-card">
 				<h2>Steam</h2>

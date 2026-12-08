@@ -145,14 +145,14 @@ export interface FactoryStats {
 	alts?: string[];
 }
 
-export type NotificationType = "comment" | "reply" | "mention" | "rating" | "follow" | "derivative" | "invite" | "featured" | "challenge" | "coauthor" | "update";
+export type NotificationType = "comment" | "reply" | "mention" | "rating" | "follow" | "derivative" | "invite" | "featured" | "challenge" | "coauthor" | "update" | "warning";
 
 export interface Notification {
 	id: number;
 	type: NotificationType;
 	actor: string | null;
 	factory: { id: string; title: string } | null;
-	data: { stars?: number; excerpt?: string; comment_id?: number; room_id?: string; factory_title?: string | null; expires_at?: number; note?: string; challenge?: string; challenge_en?: string; challenge_id?: number; won?: boolean };
+	data: { stars?: number; excerpt?: string; comment_id?: number; room_id?: string; factory_title?: string | null; expires_at?: number; note?: string; challenge?: string; challenge_en?: string; challenge_id?: number; won?: boolean; reason?: string };
 	created_at: number;
 	read: boolean;
 }
@@ -364,7 +364,11 @@ function qs(params: Record<string, string | number | undefined | null>): string 
 }
 
 export const api = {
-	me: () => request<{ user: User | null; maps: Record<string, string>; registration_open: boolean; lang: string; collab_url: string | null; collab_max_clients?: number; tags?: Record<string, string>; game_versions?: string[]; feed_unread?: number; notifications_unread?: number; turnstile_sitekey?: string | null }>("GET", "/me"),
+	me: () => request<{ user: User | null; maps: Record<string, string>; registration_open: boolean; lang: string; collab_url: string | null; collab_max_clients?: number; tags?: Record<string, string>; game_versions?: string[]; feed_unread?: number; notifications_unread?: number; turnstile_sitekey?: string | null; announcement?: ActiveAnnouncement | null }>("GET", "/me"),
+	sessions: () => request<{ sessions: DeviceSession[] }>("GET", "/account/sessions"),
+	endSession: (id: string) => request<{ ok: true }>("DELETE", `/account/sessions/${id}`),
+	endOtherSessions: () => request<{ ok: true }>("POST", "/account/sessions/others", {}),
+	factoryStats: (id: string) => request<FactoryTraffic>("GET", `/factories/${id}/stats`),
 	register: (username: string, email: string, password: string, accept_privacy: boolean, turnstile?: string) =>
 		request<{ user: User }>("POST", "/auth/register", { username, email, password, accept_privacy, turnstile }),
 	login: (login: string, password: string) => request<{ user?: User; two_factor?: boolean; ticket?: string }>("POST", "/auth/login", { login, password }),
@@ -461,11 +465,21 @@ export const api = {
 		reports: (status: "open" | "all", category = "") => request<{ reports: AdminReport[] }>("GET", `/admin/reports${qs({ status, category })}`),
 		resolveReport: (id: number) => request<{ ok: true }>("POST", `/admin/reports/${id}/resolve`, {}),
 		users: (q: string) => request<{ users: AdminUser[] }>("GET", `/admin/users${qs({ q })}`),
-		banUser: (id: number, reason: string) => request<{ ok: true }>("POST", `/admin/users/${id}/ban`, { reason }),
+		banUser: (id: number, reason: string, days = 0) => request<{ ok: true }>("POST", `/admin/users/${id}/ban`, { reason, days }),
+		warnUser: (id: number, reason: string) => request<{ ok: true; warnings: number }>("POST", `/admin/users/${id}/warn`, { reason }),
+		deleteWarning: (id: number) => request<{ ok: true }>("DELETE", `/admin/warnings/${id}`),
+		announcements: () => request<{ announcements: Announcement[]; now: number }>("GET", "/admin/announcements"),
+		createAnnouncement: (input: AnnouncementInput) => request<{ ok: true }>("POST", "/admin/announcements", input),
+		updateAnnouncement: (id: number, input: AnnouncementInput) => request<{ ok: true }>("PUT", `/admin/announcements/${id}`, input),
+		endAnnouncement: (id: number) => request<{ ok: true }>("POST", `/admin/announcements/${id}/end`, {}),
+		deleteAnnouncement: (id: number) => request<{ ok: true }>("DELETE", `/admin/announcements/${id}`),
+		system: () => request<SystemStatus>("GET", "/admin/system"),
+		testMail: () => request<{ ok: boolean }>("POST", "/admin/system/test-mail", {}),
+		clearErrors: () => request<{ ok: true }>("POST", "/admin/system/clear-errors", {}),
 		unbanUser: (id: number) => request<{ ok: true }>("POST", `/admin/users/${id}/unban`, {}),
 		setUserRole: (id: number, role_id: number | null) => request<{ ok: true }>("POST", `/admin/users/${id}/role`, { role_id }),
 		userDetails: (id: number) => request<{ user: AdminUserDetails }>("GET", `/admin/users/${id}`),
-		updateUser: (id: number, data: { username?: string; email?: string; email_verified?: boolean; bio?: string }) =>
+		updateUser: (id: number, data: { username?: string; email?: string; email_verified?: boolean; bio?: string; admin_note?: string }) =>
 			request<{ user: AdminUserDetails }>("PUT", `/admin/users/${id}`, data),
 		sendPasswordLink: (id: number) => request<{ ok: boolean }>("POST", `/admin/users/${id}/reset-mail`, {}),
 		disableTwoFactor: (id: number) => request<{ user: AdminUserDetails }>("POST", `/admin/users/${id}/disable-2fa`, {}),
@@ -533,10 +547,88 @@ export interface AdminUser {
 	role: string | null;
 	banned: boolean;
 	ban_reason: string | null;
+	/** timed ban: lifted automatically at this time */
+	banned_until: number | null;
+	warnings: number;
+	/** internal note, only for the team (users.edit / users.ban) */
+	admin_note: string | null;
 	created_at: number;
 	last_login_at: number | null;
 	factories: number;
 	public_factories: number;
+}
+
+export interface UserWarning {
+	id: number;
+	reason: string;
+	created_at: number;
+	admin: string | null;
+}
+
+/** a signed-in browser of the current user (Konto → Angemeldete Geräte) */
+export interface DeviceSession {
+	id: string;
+	current: boolean;
+	/** "Firefox · Windows", empty when unknown */
+	device: string;
+	/** shortened, e.g. 203.0.113.x */
+	ip: string;
+	created_at: number;
+	last_seen_at: number;
+}
+
+/** the banner shown to everybody (from /me, already in the visitor's language) */
+export interface ActiveAnnouncement {
+	id: number;
+	text: string;
+	link_url: string | null;
+	level: "info" | "warning";
+}
+
+export interface AnnouncementInput {
+	text_de: string;
+	text_en: string;
+	link_url: string;
+	level: "info" | "warning";
+	starts_at: number | null;
+	ends_at: number | null;
+}
+
+export interface Announcement {
+	id: number;
+	text_de: string;
+	text_en: string;
+	link_url: string | null;
+	level: "info" | "warning";
+	starts_at: number;
+	ends_at: number | null;
+	created_at: number;
+	author: string | null;
+}
+
+export interface SystemStatus {
+	version: string | null;
+	php: string;
+	sqlite: string;
+	schema: number;
+	db_bytes: number;
+	disk_free_bytes: number | null;
+	backups: { name: string; bytes: number; created_at: number }[];
+	collab: { enabled: boolean; ok: boolean; ms: number | null; rooms: number | null; error: string | null };
+	mail: { smtp: boolean; last_ok: number | null; last_fail: number | null; last_error: string | null };
+	jobs: { digest_last_run: number | null };
+	counts: { sessions: number; users: number; factories: number };
+	errors: { at: string; message: string }[];
+}
+
+/** weekly views/copies of one factory for its creator */
+export interface FactoryTraffic {
+	week_starts: number[];
+	views: number[];
+	copies: number[];
+	total_views: number;
+	total_copies: number;
+	tracked_since: number | null;
 }
 
 /** admin panel → Nutzer → Bearbeiten (users.edit) */
@@ -552,6 +644,9 @@ export interface AdminUserDetails {
 	role_id: number | null;
 	banned: boolean;
 	ban_reason: string | null;
+	banned_until: number | null;
+	admin_note: string;
+	warnings: UserWarning[];
 	two_factor: boolean;
 	steam_linked: boolean;
 	lang: string;

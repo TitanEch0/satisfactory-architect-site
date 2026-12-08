@@ -412,6 +412,7 @@ function h_steam_callback(): never
             steam_redirect('/konto', ['tab' => 'settings', 'steam' => 'taken']);
         }
         q('UPDATE users SET steam_id = ? WHERE id = ?', [$steamId, $u['id']]);
+        security_mail($u, 'steam_on');
         steam_redirect('/konto', ['tab' => 'settings', 'steam' => 'linked']);
     }
     if ($owner !== null) {
@@ -479,5 +480,8 @@ function h_steam_unlink(): never
 {
     $u = require_user();
     q('UPDATE users SET steam_id = NULL WHERE id = ?', [$u['id']]);
+    if (!empty($u['steam_id'])) {
+        security_mail($u, 'steam_off');
+    }
     json_out(['user' => user_self(row('SELECT * FROM users WHERE id = ?', [$u['id']]))]);
 }

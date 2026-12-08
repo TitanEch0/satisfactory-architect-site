@@ -12,6 +12,7 @@
 	import { collabAuth } from "./collab.svelte";
 	import { editorTabs } from "./tabs.svelte";
 	import ChatPanel from "./ChatPanel.svelte";
+	import AnnouncementBanner from "./AnnouncementBanner.svelte";
 	import EditorTour from "./EditorTour.svelte";
 
 	interface Props {
@@ -110,6 +111,7 @@
 
 <ChatPanel {app} />
 <EditorTour />
+<AnnouncementBanner floating />
 
 {#if editorUi.dialog}
 	<FactoryDialog {app} mode={editorUi.dialog} />
