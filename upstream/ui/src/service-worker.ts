@@ -61,3 +61,48 @@ sw.addEventListener("fetch", (event) => {
 		event.respondWith(caches.match(req, { cacheName: SHELL }).then((hit) => hit ?? fetch(req)));
 	}
 });
+
+// example.com: push notifications. The push carries no data – the worker asks the site what is new (with the login
+// cookie) and shows the newest unread notification; a click opens the matching page.
+sw.addEventListener("push", (event) => {
+	event.waitUntil(
+		(async () => {
+			let title = "Satisfactory Architect";
+			let body = "";
+			let url = "/benachrichtigungen";
+			let tag = "sa-notification";
+			try {
+				const res = await fetch("/api/push/latest", { credentials: "same-origin", headers: { Accept: "application/json" } });
+				const data = await res.json();
+				if (data?.notification) {
+					title = data.notification.title;
+					body = data.notification.body;
+					url = data.notification.url;
+					tag = `sa-${data.notification.id}`;
+				} else {
+					return; // nothing unread (already seen on another device)
+				}
+			} catch {
+				body = "";
+			}
+			await sw.registration.showNotification(title, { body, tag, icon: "/icon-192.png", badge: "/icon-192.png", data: { url } });
+		})(),
+	);
+});
+
+sw.addEventListener("notificationclick", (event) => {
+	event.notification.close();
+	const url = (event.notification.data?.url as string) || "/benachrichtigungen";
+	event.waitUntil(
+		(async () => {
+			const all = await sw.clients.matchAll({ type: "window", includeUncontrolled: true });
+			for (const c of all) {
+				if (new URL(c.url).origin === sw.location.origin && "focus" in c) {
+					await (c as WindowClient).navigate(url).catch(() => null);
+					return (c as WindowClient).focus();
+				}
+			}
+			return sw.clients.openWindow(url);
+		})(),
+	);
+});

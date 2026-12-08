@@ -136,8 +136,9 @@ function h_account_notify_prefs(): never
         }
         $bell = ($p['bell'] ?? true) !== false;
         $mail = $bell && ($p['mail'] ?? true) !== false;
-        if (!$bell || !$mail) {
-            $out[$type] = ['bell' => $bell, 'mail' => $mail];
+        $push = $bell && ($p['push'] ?? true) !== false;
+        if (!$bell || !$mail || !$push) {
+            $out[$type] = ['bell' => $bell, 'mail' => $mail, 'push' => $push];
         }
     }
     q('UPDATE users SET notify_prefs_json = ? WHERE id = ?', [json_encode((object) $out), $u['id']]);

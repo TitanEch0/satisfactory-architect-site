@@ -20,7 +20,7 @@
 
 	const initial = () => {
 		const p = session.user?.notify_prefs ?? {};
-		return Object.fromEntries(kinds.map((k) => [k.type, { bell: p[k.type]?.bell ?? true, mail: p[k.type]?.mail ?? true }])) as Record<string, { bell: boolean; mail: boolean }>;
+		return Object.fromEntries(kinds.map((k) => [k.type, { bell: p[k.type]?.bell ?? true, mail: p[k.type]?.mail ?? true, push: p[k.type]?.push ?? true }])) as Record<string, { bell: boolean; mail: boolean; push: boolean }>;
 	};
 	let prefs = $state(initial());
 	let busy = $state(false);
@@ -41,13 +41,14 @@
 </script>
 
 <table class="prefs">
-	<thead><tr><th></th><th>🔔</th><th>{t("Wochen-Mail")}</th></tr></thead>
+	<thead><tr><th></th><th>🔔</th><th>{t("Wochen-Mail")}</th><th>{t("Push")}</th></tr></thead>
 	<tbody>
 		{#each kinds as k (k.type)}
 			<tr>
 				<td>{k.label}</td>
-				<td><input type="checkbox" bind:checked={prefs[k.type].bell} onchange={() => { if (!prefs[k.type].bell) prefs[k.type].mail = false; }} /></td>
+				<td><input type="checkbox" bind:checked={prefs[k.type].bell} onchange={() => { if (!prefs[k.type].bell) { prefs[k.type].mail = false; prefs[k.type].push = false; } }} /></td>
 				<td><input type="checkbox" bind:checked={prefs[k.type].mail} disabled={!prefs[k.type].bell} /></td>
+				<td><input type="checkbox" bind:checked={prefs[k.type].push} disabled={!prefs[k.type].bell} /></td>
 			</tr>
 		{/each}
 	</tbody>

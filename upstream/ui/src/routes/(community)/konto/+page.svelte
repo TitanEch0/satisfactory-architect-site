@@ -13,6 +13,7 @@
 	import TwoFactorSettings from "$lib/community/TwoFactorSettings.svelte";
 	import NotifySettings from "$lib/community/NotifySettings.svelte";
 	import DeviceSessions from "$lib/community/DeviceSessions.svelte";
+	import PushSettings from "$lib/community/PushSettings.svelte";
 	import type { Collection } from "$lib/community/api";
 
 	let factories: FactoryMeta[] = $state([]);
@@ -464,6 +465,7 @@
 				</label>
 				<span class="c-hint">{t("Höchstens eine E-Mail pro Woche und nur, wenn es Neues gibt.")}</span>
 				<div class="c-actions"><button class="c-btn primary" disabled={busy || digest === (user.digest_weekly ?? false)}>{t("Speichern")}</button></div>
+				<PushSettings />
 				<details class="notify-details">
 					<summary>{t("Einzeln einstellen")}</summary>
 					<NotifySettings />

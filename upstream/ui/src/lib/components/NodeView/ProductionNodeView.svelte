@@ -3,7 +3,9 @@
 	import { productionNodeIconSize } from "$lib/datamodel/constants";
 	import SfIconView from "../SFIconView.svelte";
 	import SvgInput from "../SvgInput.svelte";
-	import { floatToString, parseFloatExpr } from "$lib/utilties";
+	import { floatToString, formatPower, parseFloatExpr } from "$lib/utilties";
+	import { pagePower, POWER_ICON } from "$lib/community/power";
+	import { resourceJointNodeRadius } from "$lib/datamodel/constants";
 	import { globals } from "../../datamodel/globals.svelte";
 	import type { GraphNode, GraphNodeProductionProperties } from "../../datamodel/GraphNode.svelte";
 
@@ -71,6 +73,31 @@
 		return factoryPage.name;
 	});
 
+	// example.com: power the used page offers through its named power outputs (× number of copies)
+	const factoryPower = $derived.by(() => {
+		const d = node.properties.details;
+		if (d.type !== "factory-reference") return [];
+		const ref = page.context.appState.pages.find((p) => p.id === d.factoryId);
+		if (!ref || ref.id === page.id) return [];
+		const copies = Number(node.properties.multiplier) || 0;
+		return pagePower(ref, new Set([page.id])).exports
+			.filter((e) => e.mw > 0)
+			.map((e) => ({ name: e.name, mw: e.mw * copies }));
+	});
+	// right edge, below the item output joints (or centred when there are none)
+	const powerSlots = $derived.by(() => {
+		if (factoryPower.length === 0) return [];
+		const outY: number[] = [];
+		for (const id of node.children) {
+			const j = page.nodes.get(id);
+			const p = j?.properties as { type?: string; jointType?: string } | undefined;
+			if (p?.type === "resource-joint" && p.jointType === "output") outY.push(j!.position.y);
+		}
+		const step = 2 * resourceJointNodeRadius + 26;
+		const start = outY.length > 0 ? Math.max(...outY) + step : -((factoryPower.length - 1) * step) / 2;
+		return factoryPower.map((e, i) => ({ ...e, x: node.size.x / 2, y: start + i * step }));
+	});
+
 	$effect(() => node.reorderRecipeJoints(page));
 
 	function onMultiplierChange(value: string, isEnter: boolean) {
@@ -117,6 +144,17 @@
 			textAlign="right"
 		/>
 	{/if}
+	{#each powerSlots as s, i (i)}
+		<g class="power-joint" transform={`translate(${s.x}, ${s.y})`}>
+			<title>{s.name ? `${s.name}: ` : ""}+{formatPower(s.mw)}</title>
+			<circle r={resourceJointNodeRadius} />
+			<g class="power-icon">
+				<SfIconView icon={POWER_ICON} x={-11} y={-11} size={22} quality="min" />
+			</g>
+			<text class="power-mw" x={resourceJointNodeRadius + 4} y="4">{formatPower(s.mw)}</text>
+			{#if s.name}<text class="power-name" x={resourceJointNodeRadius + 4} y="17">{s.name}</text>{/if}
+		</g>
+	{/each}
 	{#if factoryName}
 		<foreignObject
 			x={-node.size.x / 2 + 12}
@@ -166,6 +204,27 @@
 		}
 	}
 
+	.power-joint {
+		circle {
+			fill: var(--node-background-color);
+			stroke: #e5b93a;
+			stroke-width: 2;
+		}
+		.power-mw {
+			font-size: 11px;
+			font-weight: 600;
+			fill: #e5b93a;
+		}
+		.power-name {
+			font-size: 10px;
+			fill: currentColor;
+			opacity: 0.85;
+		}
+	}
+	/* grey game stencil -> power yellow */
+	.power-icon {
+		filter: brightness(0) saturate(100%) invert(78%) sepia(43%) saturate(756%) hue-rotate(358deg) brightness(95%) contrast(88%);
+	}
 	.factory-name {
 		pointer-events: none;
 		overflow: hidden;

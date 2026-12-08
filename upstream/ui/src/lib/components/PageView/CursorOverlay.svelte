@@ -23,7 +23,7 @@
 	<g class="cursor-overlay">
 		{#each visibleClients as client (client.userId)}
 			{@const color = getColorFromSeed(client.userId)}
-			<Cursor x={client.cursor.x} y={client.cursor.y} color={color} />
+			<Cursor x={client.cursor.x} y={client.cursor.y} color={color} label={serverConnection.names[client.userId]} />
 		{/each}
 	</g>
 {/if}

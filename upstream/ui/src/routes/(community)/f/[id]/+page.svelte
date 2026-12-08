@@ -17,6 +17,7 @@
 	import CoauthorManager from "$lib/community/CoauthorManager.svelte";
 	import ReportCategorySelect from "$lib/community/ReportCategorySelect.svelte";
 	import FactoryViewStats from "$lib/community/FactoryViewStats.svelte";
+	import FactoryScreens from "$lib/community/FactoryScreens.svelte";
 	import { refName } from "$lib/community/gameNames";
 	import type { ReportCategory } from "$lib/community/api";
 
@@ -278,6 +279,17 @@
 		}
 	}
 
+	async function toggleTemplate() {
+		if (!factory) return;
+		try {
+			const res = factory.template ? await api.admin.untemplate(factory.id) : await api.admin.template(factory.id);
+			factory = { ...factory, ...res.factory };
+			notice = factory.template ? t("Als Vorlage markiert – sie erscheint im Editor unter „Vorlage einfügen…“.") : t("Keine Vorlage mehr.");
+		} catch (e: any) {
+			error = e.message;
+		}
+	}
+
 	async function unfeature() {
 		if (!factory) return;
 		try {
@@ -367,6 +379,7 @@
 					<a class="c-btn primary" href={`/?open=${factory.id}`} data-sveltekit-reload>{t("Im Editor öffnen")}</a>
 					<a class="c-btn" href={`/ansehen/${factory.id}`} title={t("Ansehen – nur lesen, ohne Editor-Tab")}>👁 {t("Ansehen")}</a>
 					<a class="c-btn" href={`/bauliste/${factory.id}`} title={t("Alle Gebäude mit Anzahl zum Abhaken – auch zum Drucken")}>📋 {t("Bauliste")}</a>
+					<a class="c-btn" href={`/vergleich?a=${factory.id}`} title={t("Mit einer anderen Factory vergleichen")}>⚖ {t("Vergleichen…")}</a>
 					<a class="c-btn" href={`/?import=${factory.id}`} data-sveltekit-reload title={t("Fügt die Seiten dieser Factory zu deinem aktuellen Arbeitsbereich hinzu")}>{t("Seiten importieren")}</a>
 					<button class="c-btn" onclick={download}>{t("JSON herunterladen")}</button>
 					{#if factory.visibility !== "private" && !factory.removed}
@@ -446,6 +459,10 @@
 						</div>
 					</section>
 				{/if}
+
+				{#key factory.id}
+					<FactoryScreens factoryId={factory.id} canEdit={!!factory.can_edit} />
+				{/key}
 
 				{#if factory.visibility === "public" && !factory.removed}
 					{#key factory.id}
@@ -614,6 +631,7 @@
 								{:else}
 									<button class="c-btn" onclick={feature}>🏆 {t("Empfehlen")}</button>
 								{/if}
+								<button class="c-btn" onclick={toggleTemplate}>{factory.template ? t("Keine Vorlage mehr") : "📋 " + t("Als Vorlage")}</button>
 							{/if}
 							<a class="c-btn" href="/admin">{t("Admin-Übersicht")}</a>
 						</div>

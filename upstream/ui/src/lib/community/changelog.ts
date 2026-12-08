@@ -28,6 +28,28 @@ export const BASE = {
 
 export const CHANGELOG: ChangelogEntry[] = [
 	{
+		id: 14,
+		date: "2026-12-08",
+		title: { de: "Strom als Ausgang einer Factory", en: "Power as an output of a factory" },
+		items: [
+			{ de: "Strom-Ausgang: Rechtsklick auf ein Kraftwerk → „Neuer Strom-Ausgang“ – gibt den Strom genau dieser Kraftwerke unter einem eigenen Namen weiter. Mehrere Netze pro Seite sind möglich.", en: "Power output: right-click a generator → \"New power output\" – offers the power of exactly these generators under its own name. Several grids per page are possible." },
+			{ de: "Wird die Seite in einer anderen als Factory eingebunden, zeigt der Factory-Knoten den Strom mit Namen und die Strom-Übersicht rechnet ihn mit.", en: "When the page is used as a factory in another page, the factory node shows the power with its name and the power overview counts it." },
+		],
+	},
+	{
+		id: 13,
+		date: "2026-12-08",
+		title: { de: "Produktionsketten planen, Vorlagen, Bilder, Vergleich und Push", en: "Production chain planner, templates, pictures, comparison and push" },
+		items: [
+			{ de: "Produktionskette planen: Ziel und Menge eingeben, Rezepte pro Schritt wählen – der Editor legt eine Seite mit allen Maschinen und Verbindungen an.", en: "Plan a production chain: enter a goal and rate, pick recipes per step – the editor creates a page with all machines and connections." },
+			{ de: "Der Editor ist komplett auf Deutsch – inklusive Item-, Gebäude- und Rezeptnamen aus dem Spiel.", en: "The editor is fully German – including item, building and recipe names from the game." },
+			{ de: "Strom pro Seite: Verbrauch, Erzeugung und welche Generatoren fehlen (unten links im Editor).", en: "Power per page: consumption, production and which generators are missing (bottom left in the editor)." },
+			{ de: "Vorlagen: fertige Standard-Fabriken vom Team mit einem Klick als neue Seite einfügen.", en: "Templates: insert ready-made standard factories from the team as a new page with one click." },
+			{ de: "Gemeinsame Sitzungen: Namen an den Cursorn und „Folgen“, um Seite und Ansicht einer Person zu übernehmen.", en: "Shared sessions: names at the cursors and \"follow\" to show another person's page and view." },
+			{ de: "Bilder aus dem Spiel auf der Factory-Seite, zwei Factories vergleichen und Push-Benachrichtigungen.", en: "Pictures from the game on the factory page, compare two factories, and push notifications." },
+		],
+	},
+	{
 		id: 12,
 		date: "2026-12-08",
 		title: { de: "Angemeldete Geräte, Sicherheits-Mails und Aufrufe-Statistik", en: "Signed-in devices, security e-mails and view statistics" },

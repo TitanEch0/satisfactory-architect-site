@@ -33,6 +33,7 @@ function notify(int $userId, string $type, ?int $actorId, ?int $factoryId, array
         [$userId, $type, $actorId, $factoryId, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), time()]);
     q('DELETE FROM notifications WHERE user_id = ? AND id NOT IN (SELECT id FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT ?)',
         [$userId, $userId, MAX_NOTIFICATIONS_PER_USER]);
+    push_for_notification($userId, $type);
 }
 
 function notifications_unread(array $u): int
@@ -101,6 +102,7 @@ function notification_text(array $n, string $lang): string
         'update' => ($en ? "$actor updated \"$title\"" : "$actor hat „{$title}“ aktualisiert") . (!empty($data['note']) ? ': ' . $data['note'] : ''),
         'reply' => $en ? "$actor replied to your comment on \"$title\"" : "$actor hat auf deinen Kommentar zu „{$title}“ geantwortet",
         'mention' => $en ? "$actor mentioned you on \"$title\"" : "$actor hat dich bei „{$title}“ erwähnt",
+        'warning' => ($en ? 'Warning from the team: ' : 'Verwarnung vom Team: ') . ($data['reason'] ?? ''),
         'challenge' => (fn ($data) => !empty($data['won'])
             ? ($en ? "Your factory \"$title\" won the challenge \"" . ($data['challenge'] ?? '') . '"' : "Deine Factory „{$title}“ hat die Challenge „" . ($data['challenge'] ?? '') . '“ gewonnen')
             : ($en ? 'The challenge "' . ($data['challenge'] ?? '') . "\" was decided: \"$title\" won" : 'Die Challenge „' . ($data['challenge'] ?? '') . "“ ist entschieden: „{$title}“ hat gewonnen"))(
@@ -129,6 +131,7 @@ function maybe_send_digests(): void
             purge_old_trash();
             prune_daily_counts();
             q('DELETE FROM steam_pending WHERE expires_at < ?', [time()]);   // unfinished Steam registrations (with the Steam name)
+            prune_orphan_screens();
         } catch (Throwable $e) {
             app_error('trash purge failed: ' . $e->getMessage());
         }

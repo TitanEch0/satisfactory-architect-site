@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from "$lib/community/i18n.svelte";
 	import { gridSize } from "$lib/datamodel/constants";
 	import { globals } from "$lib/datamodel/globals.svelte";
 	import type { NewNodeDetails } from "$lib/datamodel/GraphNode.svelte";
@@ -7,7 +8,7 @@
 	import { isNodeSelectable } from "$lib/datamodel/nodeTypeProperties.svelte";
 	import { calculateThroughputs } from "$lib/datamodel/throughputsCalculator";
 	import { EventStream, type ContextMenuItem } from "$lib/EventStream.svelte";
-	import { pluralStr, getClipboardText, assertUnreachable, targetsInput } from "$lib/utilties";
+	import { getClipboardText, assertUnreachable, targetsInput } from "$lib/utilties";
 	import { getContext } from "svelte";
 	import { fade } from "svelte/transition";
 	import EdgeView from "../EdgeView/EdgeView.svelte";
@@ -17,6 +18,8 @@
 	import PropertiesToolbar from "./PropertiesToolbar.svelte";
 	import CursorOverlay from "./CursorOverlay.svelte";
 	import ConnectionStatus from "./ConnectionStatus.svelte";
+	import PagePower from "$lib/community/PagePower.svelte";
+	import { createOutputFor, isGenerator, outputOfGenerator } from "$lib/community/power";
 
 	interface Props {
 		page: GraphPage;
@@ -169,7 +172,7 @@
 		} else if (page.toolMode === "add-note") {
 			const point = page.screenToPageCoords({x: event.clientX, y: event.clientY});
 			page.makeNewNode(
-				{type: "text-note", content: "New Note"},
+				{type: "text-note", content: t("Neue Notiz")},
 				point
 			);
 		} else {
@@ -184,7 +187,7 @@
 		event.preventDefault();
 		const items: ContextMenuItem[] = [];
 		items.push({
-			label: "Add Node",
+			label: t("Knoten hinzufügen"),
 			icon: "add",
 			onClick: () => eventStream.emit({
 				type: "showProductionSelector",
@@ -194,15 +197,24 @@
 				onSelect: (details) => addNewProductionNode(details, event),
 			})
 		});
+		// example.com: named power output for the generators that do not feed one yet (single ones: right-click a generator)
+		const freeGenerators = [...page.nodes.values()].filter((n) => isGenerator(n) && !outputOfGenerator(page, n.id));
+		if (freeGenerators.length > 0) {
+			items.push({
+				label: t("Strom-Ausgang für alle freien Kraftwerke ({n})", { n: freeGenerators.length }),
+				icon: "power",
+				onClick: () => createOutputFor(page, freeGenerators, page.name),
+			});
+		}
 		if (page.selectedNodes.size > 0) {
 			items.push({
-				label: `Copy ${pluralStr("Node", page.selectedNodes.size)}`,
+				label: t("{n} Knoten kopieren", { n: page.selectedNodes.size }),
 				icon: "copy",
 				hint: "Ctrl+C",
 				onClick: () => page.copyOrCutSelection("copy")
 			});
 			items.push({
-				label: `Cut ${pluralStr("Node", page.selectedNodes.size)}`,
+				label: t("{n} Knoten ausschneiden", { n: page.selectedNodes.size }),
 				icon: "cut",
 				hint: "Ctrl+X",
 				onClick: () => page.copyOrCutSelection("cut")
@@ -210,7 +222,7 @@
 		}
 		if (window.navigator.clipboard && window.isSecureContext) {
 			items.push({
-				label: "Paste",
+				label: t("Einfügen"),
 				icon: "paste",
 				hint: "Ctrl+V",
 				onClick: () => paste()
@@ -499,6 +511,7 @@
 	</UserEvents>
 
 	<ConnectionStatus {serverConnection} />
+	<PagePower {page} />
 
 	<Toolbar bind:activeMode={page.toolMode} x={40} y={10} />
 </div>

@@ -11,7 +11,7 @@ import { getNodeRadius } from "./nodeTypeProperties.svelte";
 import { applyJsonToObject, applyJsonToSet, type JsonSerializable } from "./StateHistory.svelte";
 import { globals } from "./globals.svelte";
 
-export type GraphNodeType = "production" | "resource-joint" | "splitter" | "merger" | "factory-reference" | "text-note";
+export type GraphNodeType = "production" | "resource-joint" | "splitter" | "merger" | "factory-reference" | "text-note" | "power-output";
 export interface ResourceJointInfo {
 	id: Id;
 	type: "input" | "output";
@@ -74,12 +74,23 @@ export interface GraphNodeTextNoteProperties {
 	type: "text-note";
 	content: string;
 }
-export type NewNodeDetails = ProductionDetails | GraphNodeSplitterMergerProperties | GraphNodeTextNoteProperties;
+/**
+ * example.com: named power output of a page – the power of the generator nodes listed in `sources` (not the whole page,
+ * a page can have several separate grids). Shown where the page is used as a factory.
+ */
+export interface GraphNodePowerOutputProperties {
+	type: "power-output";
+	name: string;
+	/** ids of power-production nodes on the same page */
+	sources: Id[];
+}
+export type NewNodeDetails = ProductionDetails | GraphNodeSplitterMergerProperties | GraphNodeTextNoteProperties | GraphNodePowerOutputProperties;
 export type GraphNodeProperties =
 	GraphNodeProductionProperties |
 	GraphNodeResourceJointProperties |
 	GraphNodeSplitterMergerProperties |
-	GraphNodeTextNoteProperties;
+	GraphNodeTextNoteProperties |
+	GraphNodePowerOutputProperties;
 export class GraphNode<T extends GraphNodeProperties = GraphNodeProperties> implements JsonSerializable<PageContext> {
 	readonly id: Id;
 	readonly context: PageContext;
@@ -323,6 +334,12 @@ export class GraphNode<T extends GraphNodeProperties = GraphNodeProperties> impl
 		this.children.clear();
 		for (const newId of newChildren) {
 			this.children.add(newId);
+		}
+		if (this.properties.type === "power-output") {
+			// example.com: keep the link to generators that were copied/imported too, drop the others
+			this.properties.sources = (this.properties.sources ?? [])
+				.filter((id) => mapper.hasOldId(id))
+				.map((id) => mapper.mapId(id));
 		}
 		if (this.properties.type === "production") {
 			for (const joint of this.properties.resourceJoints) {

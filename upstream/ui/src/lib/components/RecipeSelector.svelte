@@ -14,6 +14,8 @@
 		label: string;
 		/** example.com: English name too, so the search finds both */
 		alt?: string;
+		/** example.com: named power outputs of a factory page */
+		power?: { name: string; mw: number }[];
 		icon: IconName | IconComponent;
 		iconSmall?: string;
 		inputs: RecipePart[];
@@ -209,7 +211,8 @@
 	import { onMount } from "svelte";
 	import type { NewNodeDetails, PowerProductionDetails } from "../datamodel/GraphNode.svelte";
 	import type { GraphPage } from "../datamodel/GraphPage.svelte";
-	import { floatToString } from "$lib/utilties";
+	import { floatToString, formatPower } from "$lib/utilties";
+	import { pagePower, POWER_ICON } from "$lib/community/power";
 	import PresetSvg from "./icons/PresetSvg.svelte";
 	import { partName as partName_, buildingName as buildingName_, recipeName, categoryName as categoryName_, softHyphens } from "$lib/community/gameNames";
 	import { t } from "$lib/community/i18n.svelte";
@@ -255,12 +258,18 @@
 					inputs.push({itemClass: node.properties.details.partClassName, amountPerMinute: node.properties.multiplier});
 				}
 			}
-			if (inputs.length === 0 && outputs.length === 0) {
+			// example.com: named power outputs of the page (a power plant page may have no item outputs at all)
+			const power = pagePower(page, new Set([currentPageId])).exports.filter((e) => e.mw > 0);
+			if (inputs.length === 0 && outputs.length === 0 && power.length === 0) {
 				continue;
 			}
+			const powerText = power.map((e) => `⚡ ${formatPower(e.mw)}${e.name && e.name !== page.name ? " " + e.name : ""}`).join(", ");
 			factories.push({
 				key: page.id,
-				label: page.name,
+				label: powerText ? `${page.name} (${powerText})` : page.name,
+				alt: power.map((e) => e.name).join(" "),
+				power: power.map((e) => ({ name: e.name, mw: e.mw })),
+				iconSmall: power.length > 0 ? POWER_ICON : undefined,
 				icon: {name: page.icon},
 				inputs: inputs,
 				outputs: outputs,
@@ -504,7 +513,7 @@
 				<div class="component-label">{name}</div>
 			</div>
 		{/snippet}
-		{#if hoveredRecipe && (hoveredRecipe.inputs.length > 0 || hoveredRecipe.outputs.length > 0)}
+		{#if hoveredRecipe && (hoveredRecipe.inputs.length > 0 || hoveredRecipe.outputs.length > 0 || (hoveredRecipe.power?.length ?? 0) > 0)}
 			{#each hoveredRecipe.inputs as input, i}
 				{#if i > 0}
 					<div>+</div>
@@ -523,6 +532,16 @@
 				{#if part}
 					{@render previewComponent(part.icon, partName_(part.className, part.displayName), output.amountPerMinute)}
 				{/if}
+			{/each}
+			{#each hoveredRecipe.power ?? [] as p, i (i)}
+				{#if i > 0 || hoveredRecipe.outputs.length > 0}
+					<div>+</div>
+				{/if}
+				<div class="preview-component power-preview">
+					<span class="power-icon"><SfIconView icon={POWER_ICON} size={30} /></span>
+					<div class="component-rate-label">{formatPower(p.mw)}</div>
+					<div class="component-label">{p.name || t("Strom")}</div>
+				</div>
 			{/each}
 		{/if}
 	</div>
@@ -684,5 +703,11 @@
 				text-align: right;
 			}
 		}
+	}
+	/* example.com: grey game power stencil -> power yellow */
+	.power-icon {
+		display: flex;
+		justify-content: center;
+		filter: brightness(0) saturate(100%) invert(78%) sepia(43%) saturate(756%) hue-rotate(358deg) brightness(95%) contrast(88%);
 	}
 </style>

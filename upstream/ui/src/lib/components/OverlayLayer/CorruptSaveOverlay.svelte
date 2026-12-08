@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from "$lib/community/i18n.svelte";
 	import type { ShowCorruptSaveOverlayEvent } from "$lib/EventStream.svelte";
 	import { fade } from "svelte/transition";
 	import PresetSvg from "../icons/PresetSvg.svelte";
@@ -35,19 +36,19 @@
 			onclose();
 			return;
 		}
-		repairError = "Repair failed. Please download the corrupted save and start a new save.";
+		repairError = t("Reparatur fehlgeschlagen. Bitte lade den beschädigten Spielstand herunter und beginne neu.");
 	}
 </script>
 
 <div class="overlay-background"></div>
 <div class="overlay-container" transition:fade={{ duration: 100 }}>
 	<div class="overlay-header">
-		<h2>Save Data Error</h2>
+		<h2>{t("Fehler in den gespeicherten Daten")}</h2>
 	</div>
 
 	<div class="overlay-content centered">
 		<PresetSvg name="warning" size={50} color={"var(--danger-color)"} />
-		<h3>Failed to load saved data</h3>
+		<h3>{t("Gespeicherte Daten konnten nicht geladen werden")}</h3>
 
 		<pre class="error-details scrollbar-thin">{event.errorMessage}</pre>
 

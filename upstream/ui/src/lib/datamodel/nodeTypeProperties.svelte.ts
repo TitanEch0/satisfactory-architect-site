@@ -2,9 +2,9 @@ import type { GraphEdge } from "./GraphEdge.svelte";
 import type { GraphNodeType, GraphNode } from "./GraphNode.svelte";
 import { resourceJointNodeRadius, splitterMergerNodeRadius } from "./constants";
 
-const draggableTypes: GraphNodeType[] = ["production", "splitter", "merger", "text-note"];
-const selectableTypes: GraphNodeType[] = ["production", "splitter", "merger", "text-note"];
-const deletableTypes: GraphNodeType[] = ["production", "splitter", "merger", "text-note"];
+const draggableTypes: GraphNodeType[] = ["production", "splitter", "merger", "text-note", "power-output"];
+const selectableTypes: GraphNodeType[] = ["production", "splitter", "merger", "text-note", "power-output"];
+const deletableTypes: GraphNodeType[] = ["production", "splitter", "merger", "text-note", "power-output"];
 const attachableTypes: GraphNodeType[] = ["resource-joint", "splitter", "merger"];
 const rotatableEdgeNodes: GraphNodeType[] = ["splitter", "merger"];
 

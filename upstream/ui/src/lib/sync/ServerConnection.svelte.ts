@@ -65,6 +65,11 @@ export class ServerConnection {
 	 * while nothing of ours was in flight – the editor offers to load the session's state again.
 	 */
 	private _outOfSync = $state(false);
+	/** example.com: site user names of the room's clients by user id (u1, u2 …), sent by our server with each heartbeat */
+	private _names: Record<string, string> = $state({});
+	public get names() { return this._names; }
+	/** example.com: "follow" mode – this editor shows the page and cursor area of another participant */
+	followUserId: string | null = $state(null);
 	public get outOfSync() { return this._outOfSync; }
 	private syncMismatches = 0;
 	private lastCommandsSentAt = 0;
@@ -209,6 +214,8 @@ export class ServerConnection {
 		this._ownUserId = null;
 		this._roomId = null;
 		this._otherClients = [];
+		this._names = {};
+		this.followUserId = null;
 		this._outOfSync = false;
 		this.syncMismatches = 0;
 		this.idGen.removePrefix();
@@ -429,6 +436,9 @@ export class ServerConnection {
 		this._otherClients = message.clients;
 		this.idGen.replaceFromJsonIfHigher(message.highestIdCounter);
 		this.checkSync((message as HeartbeatResponseMessage & { sa_pages?: unknown }).sa_pages);
+		const names = (message as HeartbeatResponseMessage & { sa_names?: Record<string, string> }).sa_names;
+		if (names && typeof names === "object") this._names = names;
+		if (this.followUserId && !message.clients.some((c) => c.userId === this.followUserId)) this.followUserId = null;
 	}
 
 	/**

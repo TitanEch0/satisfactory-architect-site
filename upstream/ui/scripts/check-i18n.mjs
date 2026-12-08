@@ -12,6 +12,13 @@ const sources = [
 	"src/lib/components/OverlayLayer/ConnectionOverlay.svelte",
 	"src/lib/components/OverlayLayer/ReconnectOverlay.svelte",
 	"src/lib/components/PageView/ConnectionStatus.svelte",
+	"src/lib/components/NodeView/NodeView.svelte",
+	"src/lib/components/EdgeView/EdgeView.svelte",
+	"src/lib/components/PageView/PageView.svelte",
+	"src/lib/components/PagesBar/PageButton.svelte",
+	"src/lib/components/PageView/ToolModeSelector.svelte",
+	"src/lib/components/OverlayLayer/CorruptSaveOverlay.svelte",
+	"src/lib/components/OverlayLayer/IconPickerOverlay.svelte",
 	"src/lib/components/RecipeSelector.svelte",
 	"src/lib/components/NodeView/SplitterMergerNodeView.svelte",
 ];

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from "$lib/community/i18n.svelte";
 	import type { ShowIconPickerEvent } from "$lib/EventStream.svelte";
 	import SfIconView from "../SFIconView.svelte";
 	import { satisfactoryDatabase } from "$lib/satisfactoryDatabase";
@@ -58,7 +59,7 @@
 		<div class="search-bar">
 			<input
 				type="text"
-				placeholder="Search icons..."
+				placeholder={t("Symbole suchen …")}
 				bind:value={searchQuery}
 				bind:this={searchInputElement}
 			/>

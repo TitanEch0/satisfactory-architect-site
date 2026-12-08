@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { t } from "$lib/community/i18n.svelte";
 	import { getContext, onDestroy } from "svelte";
 	import { blockStateChanges, globals, unblockStateChanges } from "../../datamodel/globals.svelte";
 	import type { GraphEdge, GraphEdgeDisplayType } from "../../datamodel/GraphEdge.svelte";
 	import type { ContextMenuItem, ContextMenuItemButtonRow, EventStream } from "$lib/EventStream.svelte";
-	import { assertUnreachable, bezierPoint, floatToString, getThroughputColor, isThroughputBalanced, pluralStr } from "$lib/utilties";
+	import { assertUnreachable, bezierPoint, floatToString, getThroughputColor, isThroughputBalanced } from "$lib/utilties";
 	import { updateEdgeOffsets } from "../../datamodel/straightEdgeRouting";
 	import type { IVector2D } from "../../datamodel/GraphView.svelte";
 	import { userCanChangeOrientationVector } from "../../datamodel/nodeTypeProperties.svelte";
@@ -207,21 +208,21 @@
 		if (isSelected && (page.selectedEdges.size > 1 || !page.selectedEdges.has(edge.id))) {
 			const selectedCount = page.selectedEdges.size;
 			items.push({
-				label: `Delete ${pluralStr("Edge", selectedCount)}`,
+				label: t("{n} Verbindungen löschen", { n: selectedCount }),
 				icon: "delete",
 				hint: "Del",
 				onClick: () => page.removeSelectedEdges(),
 			});
 		} else {
 			items.push({
-				label: "Delete Edge",
+				label: t("Verbindung löschen"),
 				icon: "delete",
 				hint: "Del",
 				onClick: () => page.removeEdge(edge.id),
 			});
 		}
 		items.push({
-			label: edge.properties.isDrainLine ? "Normal Line" : "Overflow Only",
+			label: edge.properties.isDrainLine ? t("Normale Verbindung") : t("Nur Überlauf"),
 			icon: "branch",
 			onClick: () => edge.properties.isDrainLine = !edge.properties.isDrainLine,
 		});

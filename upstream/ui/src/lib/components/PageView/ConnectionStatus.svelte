@@ -2,7 +2,8 @@
     import { EventStream } from "$lib/EventStream.svelte";
 	import type { ServerConnection } from "$lib/sync/ServerConnection.svelte";
     import { getContext } from "svelte";
-	import { t } from "$lib/community/i18n.svelte";
+	import { t, tn } from "$lib/community/i18n.svelte";
+	import { getColorFromSeed } from "$lib/utilties";
 
 	interface Props {
 		serverConnection: ServerConnection;
@@ -14,6 +15,14 @@
 
 	const isConnected = $derived(serverConnection.state === "InRoom");
 	const userCount = $derived(serverConnection.otherClients.length);
+	// the presence list includes this editor
+	const personCount = $derived(Math.max(1, userCount));
+	// example.com: other participants by name – click to follow them
+	const others = $derived(serverConnection.otherClients.filter((c) => c.userId !== serverConnection.ownUserId));
+	function toggleFollow(userId: string, e: Event) {
+		e.stopPropagation();
+		serverConnection.followUserId = serverConnection.followUserId === userId ? null : userId;
+	}
 
 	function openConnectionOverlay() {
 		eventStream.emit({
@@ -31,17 +40,47 @@
 {/if}
 
 {#if isConnected}
-	<div class="connection-status" onclick={openConnectionOverlay}>
-		<span class="status-dot"></span>
-		<span>{userCount} {userCount === 1 ? 'User' : 'Users'}</span>
+	<div class="connection-status-row">
+		{#each others as c (c.userId)}
+			<button
+				type="button"
+				class="follow-chip"
+				class:active={serverConnection.followUserId === c.userId}
+				style="--chip-color: {getColorFromSeed(c.userId)}"
+				title={serverConnection.followUserId === c.userId ? t("Nicht mehr folgen") : t("Folgen: Ansicht und Seite dieser Person übernehmen")}
+				onclick={(e) => toggleFollow(c.userId, e)}
+			>👁 {serverConnection.names[c.userId] ?? c.userId}</button>
+		{/each}
+		<div class="connection-status" onclick={openConnectionOverlay}>
+			<span class="status-dot"></span>
+			<span>{tn(personCount, "{n} Person", "{n} Personen")}</span>
+		</div>
 	</div>
 {/if}
 
 <style lang="scss">
-	.connection-status {
+	.connection-status-row {
 		position: absolute;
 		bottom: 10px;
 		right: 10px;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.follow-chip {
+		padding: 3px 8px;
+		font-size: 12px;
+		background-color: var(--toolbar-background-color);
+		border: 2px solid var(--chip-color);
+		border-radius: 999px;
+		color: inherit;
+		cursor: pointer;
+		&.active {
+			background-color: var(--chip-color);
+			color: #111;
+		}
+	}
+	.connection-status {
 		display: flex;
 		align-items: center;
 		gap: 6px;
@@ -56,7 +95,7 @@
 
 	.out-of-sync {
 		position: absolute;
-		bottom: 44px;
+		bottom: 84px;
 		right: 10px;
 		max-width: 300px;
 		display: flex;

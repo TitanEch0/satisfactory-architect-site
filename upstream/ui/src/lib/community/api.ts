@@ -19,7 +19,7 @@ export interface User {
 	/** alternate recipes unlocked in the game */
 	alt_recipes?: string[];
 	/** per notification type: shown under 🔔 / in the weekly e-mail (missing = both on) */
-	notify_prefs?: Partial<Record<NotificationType, { bell: boolean; mail: boolean }>>;
+	notify_prefs?: Partial<Record<NotificationType, { bell: boolean; mail: boolean; push?: boolean }>>;
 	two_factor?: boolean;
 	steam_linked?: boolean;
 }
@@ -120,6 +120,8 @@ export interface FactoryMeta {
 	stats: FactoryStats | null;
 	/** recommended by the team */
 	featured: boolean;
+	/** example.com: offered in the editor under "Vorlage einfügen" */
+	template?: boolean;
 	featured_note: string;
 	/** detail view: owner or co-author (may open and save) */
 	can_edit?: boolean;
@@ -328,7 +330,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 	if (method !== "GET") {
 		headers["X-Requested-With"] = "satisfactory";
 	}
-	if (body !== undefined) {
+	// FormData (file uploads): the browser sets the multipart content type itself
+	const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+	if (body !== undefined && !isForm) {
 		headers["Content-Type"] = "application/json";
 	}
 	let res: Response;
@@ -336,7 +340,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 		res = await fetch(`/api${path}`, {
 			method,
 			headers,
-			body: body !== undefined ? JSON.stringify(body) : undefined,
+			body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
 			credentials: "same-origin",
 		});
 	} catch {
@@ -369,6 +373,19 @@ export const api = {
 	endSession: (id: string) => request<{ ok: true }>("DELETE", `/account/sessions/${id}`),
 	endOtherSessions: () => request<{ ok: true }>("POST", "/account/sessions/others", {}),
 	factoryStats: (id: string) => request<FactoryTraffic>("GET", `/factories/${id}/stats`),
+	templates: () => request<{ factories: FactoryMeta[] }>("GET", "/templates"),
+	screens: (id: string) => request<{ screens: FactoryScreen[]; max: number }>("GET", `/factories/${id}/screens`),
+	uploadScreen: (id: string, image: Blob, caption: string) => {
+		const form = new FormData();
+		form.append("image", image, "screen.webp");
+		form.append("caption", caption);
+		return request<{ screens: FactoryScreen[]; max: number }>("POST", `/factories/${id}/screens`, form);
+	},
+	updateScreen: (id: string, screenId: number, caption: string) => request<{ screens: FactoryScreen[]; max: number }>("PUT", `/factories/${id}/screens/${screenId}`, { caption }),
+	deleteScreen: (id: string, screenId: number) => request<{ screens: FactoryScreen[]; max: number }>("DELETE", `/factories/${id}/screens/${screenId}`),
+	pushKey: () => request<{ key: string }>("GET", "/push/key"),
+	pushSubscribe: (sub: PushSubscriptionJSON) => request<{ ok: true }>("POST", "/account/push", sub),
+	pushUnsubscribe: (endpoint: string) => request<{ ok: true }>("DELETE", "/account/push", { endpoint }),
 	register: (username: string, email: string, password: string, accept_privacy: boolean, turnstile?: string) =>
 		request<{ user: User }>("POST", "/auth/register", { username, email, password, accept_privacy, turnstile }),
 	login: (login: string, password: string) => request<{ user?: User; two_factor?: boolean; ticket?: string }>("POST", "/auth/login", { login, password }),
@@ -418,7 +435,7 @@ export const api = {
 	highlights: () => request<{ featured: FactoryMeta[]; trending: FactoryMeta[]; challenge: Challenge | null }>("GET", "/shared/highlights"),
 	similar: (id: string) => request<{ factories: FactoryMeta[] }>("GET", `/factories/${id}/similar`),
 	setAltRecipes: (recipes: string[]) => request<{ user: User }>("PUT", "/account/alt-recipes", { recipes }),
-	setNotifyPrefs: (prefs: Record<string, { bell: boolean; mail: boolean }>) => request<{ user: User }>("PUT", "/account/notify-prefs", { prefs }),
+	setNotifyPrefs: (prefs: Record<string, { bell: boolean; mail: boolean; push?: boolean }>) => request<{ user: User }>("PUT", "/account/notify-prefs", { prefs }),
 	twoFactorSetup: () => request<{ secret: string; uri: string }>("POST", "/account/2fa/setup", {}),
 	twoFactorEnable: (code: string) => request<{ recovery_codes: string[]; user: User }>("POST", "/account/2fa/enable", { code }),
 	twoFactorDisable: (password: string) => request<{ user: User }>("POST", "/account/2fa/disable", { password }),
@@ -504,6 +521,8 @@ export const api = {
 		stats: () => request<{ week_starts: number[]; series: Record<"users" | "factories" | "shared" | "comments" | "ratings", number[]> & { sessions: number[] | null } }>("GET", "/admin/stats"),
 		feature: (id: string, note: string) => request<{ factory: FactoryMeta }>("POST", `/admin/factories/${id}/feature`, { note }),
 		unfeature: (id: string) => request<{ factory: FactoryMeta }>("DELETE", `/admin/factories/${id}/feature`),
+		template: (id: string) => request<{ factory: FactoryMeta }>("POST", `/admin/factories/${id}/template`, {}),
+		untemplate: (id: string) => request<{ factory: FactoryMeta }>("DELETE", `/admin/factories/${id}/template`),
 	},
 };
 
@@ -621,6 +640,18 @@ export interface SystemStatus {
 	jobs: { digest_last_run: number | null };
 	counts: { sessions: number; users: number; factories: number };
 	errors: { at: string; message: string }[];
+}
+
+/** picture of a factory from the game (uploaded by the creator or co-authors) */
+export interface FactoryScreen {
+	id: number;
+	url: string;
+	thumb: string;
+	caption: string;
+	width: number;
+	height: number;
+	author: string | null;
+	created_at: number;
 }
 
 /** weekly views/copies of one factory for its creator */

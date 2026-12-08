@@ -460,6 +460,14 @@ export class GraphPage implements JsonSerializable<PageContext> {
 	}
 
 	makeNewNode(newNodeDetails: NewNodeDetails, position: IVector2D): GraphNode {
+		if (newNodeDetails.type === "power-output") {
+			// example.com: fixed size box (see PowerOutputNodeView)
+			const node = new GraphNode(this.idGen.nextId(), this.context, {x: 0, y: 0}, NodePriorities.OTHER, [], null, [], newNodeDetails, {x: 220, y: 72});
+			node.onDragStart();
+			this.moveNode(node, position.x, position.y);
+			this.addNodes(node);
+			return node;
+		}
 		if (newNodeDetails.type === "splitter" || newNodeDetails.type === "merger" || newNodeDetails.type === "text-note") {
 			const node = new GraphNode(
 				this.idGen.nextId(),

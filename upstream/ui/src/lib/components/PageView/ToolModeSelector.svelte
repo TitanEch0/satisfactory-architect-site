@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from "$lib/community/i18n.svelte";
 	import type { ToolMode } from '$lib/datamodel/GraphPage.svelte';
 	import PresetSvg from '../icons/PresetSvg.svelte';
 		import type { SvgPresetName } from '../icons/svgPresets';
@@ -31,10 +32,10 @@
 			/>
 		</button>
 	{/snippet}
-	{@render toolButton("select-nodes", "select-nodes", "Select Nodes")}
-	{@render toolButton("select-edges", "select-edges", "Select Edges")}
-	{@render toolButton("drag-view", "drag", "Drag View")}
-	{@render toolButton("add-note", "note", "Add Note")}
+	{@render toolButton("select-nodes", "select-nodes", t("Knoten auswählen"))}
+	{@render toolButton("select-edges", "select-edges", t("Verbindungen auswählen"))}
+	{@render toolButton("drag-view", "drag", t("Ansicht verschieben"))}
+	{@render toolButton("add-note", "note", t("Notiz hinzufügen"))}
 </div>
 
 <style lang="scss">

@@ -1,16 +1,19 @@
 <script lang="ts">
+	import { t } from "$lib/community/i18n.svelte";
 	import { getContext, onDestroy, onMount } from "svelte";
 	import UserEvents, { type CursorEvent, type DragEvent } from "../UserEvents.svelte";
 	import { isNodeSelectable, isNodeDraggable, isNodeDeletable, getNodeRadius, isResourceNodeSplittable } from "../../datamodel/nodeTypeProperties.svelte";
 	import ResourceJointNodeView from "./ResourceJointNodeView.svelte";
 	import type { ContextMenuItem, EventStream } from "$lib/EventStream.svelte";
-	import { assertUnreachable, pluralStr } from "$lib/utilties";
+	import { assertUnreachable } from "$lib/utilties";
 	import { gridSize } from "../../datamodel/constants";
 	import ProductionNodeView from "./ProductionNodeView.svelte";
 	import SplitterMergerNodeView from "./SplitterMergerNodeView.svelte";
-	import type { GraphNode, GraphNodeProductionProperties, GraphNodeResourceJointProperties, GraphNodeSplitterMergerProperties, GraphNodeTextNoteProperties, JointDragType } from "../../datamodel/GraphNode.svelte";
+	import type { GraphNode, GraphNodeProductionProperties, GraphNodeResourceJointProperties, GraphNodeSplitterMergerProperties, GraphNodeTextNoteProperties, GraphNodePowerOutputProperties, JointDragType } from "../../datamodel/GraphNode.svelte";
 	import { blockStateChanges, globals, unblockStateChanges } from "../../datamodel/globals.svelte";
 	import TextNoteNodeView from "./TextNoteNodeView.svelte";
+	import PowerOutputNodeView from "$lib/community/PowerOutputNodeView.svelte";
+	import { createOutputFor, isGenerator, linkGenerators, outputOfGenerator, powerOutputs } from "$lib/community/power";
 	import { type ServerConnection } from "$lib/sync/ServerConnection.svelte";
 	
 	interface Props {
@@ -55,14 +58,14 @@
 		if (isDeletable) {
 			if (isSelected && (selectedCount > 1 || !page.selectedNodes.has(node.id))) {
 				items.push({
-					label: `Delete ${pluralStr("Node", selectedCount)}`,
+					label: t("{n} Knoten löschen", { n: selectedCount }),
 					icon: "delete",
 					hint: "Del",
 					onClick: () => page.removeSelectedNodes(),
 				});
 			} else {
 				items.push({
-					label: "Delete Node",
+					label: t("Knoten löschen"),
 					icon: "delete",
 					hint: "Del",
 					onClick: () => page.removeNode(node.id),
@@ -71,13 +74,13 @@
 		}
 		if (isSelected) {
 			items.push({
-				label: `Copy ${selectedCount === 1 ? "Node" : pluralStr("Node", selectedCount)}`,
+				label: selectedCount === 1 ? t("Knoten kopieren") : t("{n} Knoten kopieren", { n: selectedCount }),
 				icon: "copy",
 				hint: "Ctrl+C",
 				onClick: () => page.copyOrCutSelection("copy"),
 			});
 			items.push({
-				label: `Cut ${selectedCount === 1 ? "Node" : pluralStr("Node", selectedCount)}`,
+				label: selectedCount === 1 ? t("Knoten ausschneiden") : t("{n} Knoten ausschneiden", { n: selectedCount }),
 				icon: "cut",
 				hint: "Ctrl+X",
 				onClick: () => page.copyOrCutSelection("cut"),
@@ -114,29 +117,58 @@
 		}
 		if (supportsNewIncomingConnection) {
 			items.push({
-				label: "Add Incoming Connection",
+				label: t("Eingehende Verbindung hinzufügen"),
 				icon: "arrow-right-base-right",
 				onClick: startNewIncomingConnection,
 			});
 		}
 		if (supportsNewOutgoingConnection) {
 			items.push({
-				label: "Add Outgoing Connection",
+				label: t("Ausgehende Verbindung hinzufügen"),
 				icon: "arrow-right-base-left",
 				onClick: startNewOutgoingConnection,
 			});
 		}
 		if (node.properties.type === "production" && node.properties.details.type === "factory-reference") {
 			items.push({
-				label: "Update In-/Outputs",
+				label: t("Ein-/Ausgänge aktualisieren"),
 				icon: "refresh",
 				onClick: node.updateExternalFactoryJoints.bind(node),
 			});
 		}
+		// example.com: generators feed a named power output (one output per grid)
+		if (isGenerator(node)) {
+			const targets = isSelected && selectedCount > 1
+				? [...page.selectedNodes].map((id) => page.nodes.get(id)).filter((n): n is GraphNode => isGenerator(n))
+				: [node];
+			const ids = targets.map((g) => g.id);
+			const current = outputOfGenerator(page, node.id);
+			items.push({
+				label: targets.length > 1 ? t("Neuer Strom-Ausgang für {n} Kraftwerke", { n: targets.length }) : t("Neuer Strom-Ausgang für dieses Kraftwerk"),
+				icon: "power",
+				onClick: () => createOutputFor(page, targets, page.name),
+			});
+			for (const out of powerOutputs(page)) {
+				const name = (out.properties as GraphNodePowerOutputProperties).name || t("ohne Namen");
+				const linked = targets.every((g) => outputOfGenerator(page, g.id) === out);
+				items.push({
+					label: linked ? t("Liefert an „{name}“ ✓", { name }) : t("Strom an „{name}“ liefern", { name }),
+					icon: "power",
+					onClick: () => linkGenerators(page, linked ? null : out, ids),
+				});
+			}
+			if (current && targets.length === 1) {
+				items.push({
+					label: t("Vom Strom-Ausgang trennen"),
+					icon: "delete",
+					onClick: () => linkGenerators(page, null, ids),
+				});
+			}
+		}
 		if (node.properties.type === "production") {
 			if (node.properties.details.type === "factory-input" || node.properties.details.type === "factory-output") {
 				items.push({
-					label: (node.properties.autoMultiplier ? "Manual" : "Auto") + " Rate",
+					label: node.properties.autoMultiplier ? t("Manuelle Rate") : t("Auto-Rate"),
 					icon: "infinity",
 					onClick: () => {
 						const properties = node.properties as GraphNodeProductionProperties;
@@ -512,6 +544,8 @@
 				<SplitterMergerNodeView node={node as GraphNode<GraphNodeSplitterMergerProperties>} />
 			{:else if node.properties.type === "text-note"}
 				<TextNoteNodeView node={node as GraphNode<GraphNodeTextNoteProperties>} />
+			{:else if node.properties.type === "power-output"}
+				<PowerOutputNodeView node={node as GraphNode<GraphNodePowerOutputProperties>} />
 			{:else}
 				<circle
 					class="node-view"

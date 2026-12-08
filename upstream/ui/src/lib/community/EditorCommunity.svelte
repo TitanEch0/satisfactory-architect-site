@@ -13,6 +13,9 @@
 	import { editorTabs } from "./tabs.svelte";
 	import ChatPanel from "./ChatPanel.svelte";
 	import AnnouncementBanner from "./AnnouncementBanner.svelte";
+	import PlannerDialog from "./PlannerDialog.svelte";
+	import FollowMode from "./FollowMode.svelte";
+	import TemplateDialog from "./TemplateDialog.svelte";
 	import EditorTour from "./EditorTour.svelte";
 
 	interface Props {
@@ -112,6 +115,15 @@
 <ChatPanel {app} />
 <EditorTour />
 <AnnouncementBanner floating />
+<FollowMode {app} />
+
+{#if editorUi.templates}
+	<TemplateDialog {app} />
+{/if}
+
+{#if editorUi.planner}
+	<PlannerDialog {app} />
+{/if}
 
 {#if editorUi.dialog}
 	<FactoryDialog {app} mode={editorUi.dialog} />

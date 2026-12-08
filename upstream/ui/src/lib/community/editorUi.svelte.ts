@@ -10,6 +10,10 @@ export type EditorDialog = "save" | "share" | null;
 /** State of the community UI inside the editor (dialog + toast). */
 class EditorUi {
 	dialog: EditorDialog = $state(null);
+	/** production chain planner (PlannerDialog) */
+	planner = $state(false);
+	/** template picker (TemplateDialog) */
+	templates = $state(false);
 	toastText = $state("");
 	toastKind: "info" | "error" = $state("info");
 	saving = $state(false);

@@ -474,6 +474,35 @@ function migrate(PDO $pdo): void
         13 => <<<SQL
             ALTER TABLE steam_pending ADD COLUMN persona TEXT NOT NULL DEFAULT '';
         SQL,
+        // templates, screenshots, web push
+        14 => <<<SQL
+            ALTER TABLE factories ADD COLUMN is_template INTEGER NOT NULL DEFAULT 0;
+            CREATE INDEX factories_template ON factories(is_template) WHERE is_template = 1;
+            CREATE TABLE factory_screens (
+                id INTEGER PRIMARY KEY,
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                file TEXT NOT NULL,
+                width INTEGER NOT NULL,
+                height INTEGER NOT NULL,
+                bytes INTEGER NOT NULL,
+                caption TEXT NOT NULL DEFAULT '',
+                sort INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL
+            );
+            CREATE INDEX factory_screens_factory ON factory_screens(factory_id);
+            CREATE TABLE push_subscriptions (
+                id INTEGER PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                endpoint TEXT NOT NULL UNIQUE,
+                p256dh TEXT NOT NULL DEFAULT '',
+                auth TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL,
+                last_ok_at INTEGER,
+                fails INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE INDEX push_subscriptions_user ON push_subscriptions(user_id);
+        SQL,
     ];
     foreach ($steps as $v => $sql) {
         if ($version < $v) {

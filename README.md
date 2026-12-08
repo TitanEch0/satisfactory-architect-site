@@ -190,6 +190,35 @@ Site side:
 - **Views per week** (`factory_daily`, day = unix day; pruned after 400 days in the background job): counted with the existing view/copy
   counters; `/api/factories/<id>/stats` for owner and co-authors, card "Aufrufe" on the factory page (`FactoryViewStats.svelte`).
 
+## Planner, templates, pictures, comparison, push (schema v14, `backend/app/content.php`)
+
+- **Editor in German**: the remaining upstream texts (menu, context menus, tool modes, properties toolbar, page buttons, recipe selector
+  tabs) use `t()`; the files are listed in `scripts/check-i18n.mjs`.
+- **Production chain planner** (`lib/community/planner.ts`, `PlannerDialog.svelte`, editor menu): target item + rate → recipe per item
+  (standard recipe, or unlocked alternates when preferred; changeable per step, or "supply as input"), machines, raw inputs (ores, water,
+  oil … = extraction outputs), by-products (not reused, become outputs), loops are cut (input). `createPlanPage()` builds the page with
+  `makeNewNode` + edges between the joints before adding it, so a shared session receives it complete.
+- **Power per page** (`PagePower.svelte`, bottom left of the page view): consumption, production, balance per building; on a deficit the
+  number of generators of each kind. (Upstream's toolbar value covers only the selection.)
+- **Power outputs** (node type `power-output` {name, sources}, `PowerOutputNodeView.svelte`): fed by the power-production nodes listed in
+  `sources` – right-click a generator: "Neuer Strom-Ausgang …", "Strom an „…“ liefern", "Vom Strom-Ausgang trennen" (also for all selected
+  generators); canvas menu / power panel: output for all free generators. A generator feeds one output; dashed lines show the links;
+  `afterPaste` remaps `sources` when pages are copied or imported. Icon: the game's `IconDesc_PowerStencil` tinted yellow (`POWER_ICON`,
+  CSS filter `.power-icon`); on factory nodes the outputs appear as round connectors right of the item outputs. Pages that use this page as a factory
+  (`factory-reference`) show "⚡ +MW · name" above the node, count it in their power overview (× copies) and list it in the node selector's
+  "Factories" tab. Calculation in `lib/community/power.ts` (`pagePower`, guards against pages using each other).
+- **Templates**: `factories.is_template`, toggled on the factory page ("Als Vorlage", permission `factories.feature`); `GET /api/templates`;
+  editor menu "Vorlage einfügen…" (`TemplateDialog.svelte`) inserts the pages via `insertPagesFromJSON`.
+- **Follow mode**: our collab server adds `sa_names` (upstream user id → site user name) to heartbeats; cursors show names; the session
+  status row has one chip per participant to follow (`FollowMode.svelte`: same page, cursor kept in view; Esc / canvas click ends it).
+- **Pictures** (`factory_screens`, files in `data/screens/<random>.img` + `_t` thumbnail, WebP): max. 8 per factory, owner/co-authors
+  upload (browser shrinks to 1920 px first – the server allows only 2 MB uploads), caption, delete (also staff with `factories.remove`);
+  `GET /api/factories/<id>/screens/<n>[?size=thumb]` checks visibility; orphaned files are pruned in the background job.
+- **Compare** `/vergleich?a=<id>&b=<id>` (link "Vergleichen…" on factory pages): products, raw resources, power, size, alternate recipes.
+- **Web push** (`push_subscriptions`): VAPID key pair in `data/vapid.pem` (created on first use, 0600). Pushes carry no payload (no
+  encryption needed): the service worker fetches `/api/push/latest` (newest unread notification, text in the user's language) and shows it.
+  Per kind switchable (`notify_prefs[type].push`); at most one push per user per 20 s; 404/410 subscriptions are removed.
+
 ## Previews, products, link previews
 
 - The browser computes both when saving (`ui/src/lib/community/factoryInsights.ts`, the server has no game data):

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from "$lib/community/i18n.svelte";
 	import type { GraphPage } from "$lib/datamodel/GraphPage.svelte";
 	import type { Id } from "$lib/datamodel/IdGen.svelte";
 	import type { EventStream } from "$lib/EventStream.svelte";
@@ -96,14 +97,14 @@
 			y: buttonRect.top - 4,
 			items: [
 				{
-					label: "Remove",
+					label: t("Entfernen"),
 					icon: "delete",
 					disabled: !canBeRemoved,
 					onClick: async () => {
 						const answer = await showConfirmationPrompt(eventStream, {
 							message: `Are you sure you want to remove the page "${page.name}"?`,
-							confirmLabel: "Remove",
-							cancelLabel: "Cancel",
+							confirmLabel: t("Entfernen"),
+							cancelLabel: t("Abbrechen"),
 						});
 						if (answer === true) {
 							onRemove();
@@ -111,12 +112,12 @@
 					}
 				},
 				{
-					label: "Duplicate",
+					label: t("Duplizieren"),
 					icon: "copy",
 					onClick: () => appState.duplicatePage(page.id)
 				},
 				{
-					label: "Change Icon",
+					label: t("Symbol ändern"),
 					icon: "image-edit",
 					onClick: () => {
 						eventStream.emit({
@@ -131,7 +132,7 @@
 					}
 				},
 				{
-					label: "Rename",
+					label: t("Umbenennen"),
 					icon: "edit",
 					onClick: onDoubleClick
 				},

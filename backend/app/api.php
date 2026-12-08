@@ -8,6 +8,7 @@ require __DIR__ . '/more.php';
 require __DIR__ . '/team.php';
 require __DIR__ . '/useradmin.php';
 require __DIR__ . '/ops.php';
+require __DIR__ . '/content.php';
 
 /* ================================================================== factories */
 
@@ -153,6 +154,7 @@ function factory_meta(array $f, ?array $viewer = null): array
         'stats' => ($stats = json_decode($f['stats_json'] ?? '{}', true)) && isset($stats['v']) ? $stats : null,
         'featured' => !empty($f['featured_at']),
         'featured_note' => !empty($f['featured_at']) ? ($f['featured_note'] ?? '') : '',
+        'template' => !empty($f['is_template']),
     ];
     if ($isOwner || $isStaff) {
         $out['removed_reason'] = $f['removed_reason'];
@@ -741,7 +743,7 @@ function h_account_delete(): never
 
 const LIST_COLUMNS = 'f.id, f.public_id, f.user_id, f.title, f.description, f.map, f.map_custom, f.mods_json, f.data_size, f.page_count, f.node_count,
     f.building_count, f.visibility, f.rating_count, f.rating_sum, f.views, f.copies, f.created_at, f.updated_at, f.shared_at, f.removed_at, f.removed_reason,
-    f.thumb_version, f.products_json, f.game_version, f.tags_json, f.comment_count, f.bookmark_count, f.based_on_id, f.stats_json, f.featured_at, f.featured_note, u.username';
+    f.thumb_version, f.products_json, f.game_version, f.tags_json, f.comment_count, f.bookmark_count, f.based_on_id, f.stats_json, f.featured_at, f.featured_note, f.is_template, u.username';
 
 function h_my_factories(): never
 {
@@ -1740,6 +1742,18 @@ function dispatch(): never
         ['POST', '/admin/system/test-mail', 'h_admin_system_test_mail'],
         ['POST', '/admin/system/clear-errors', 'h_admin_system_clear_errors'],
         ['GET', '/factories/([A-Za-z0-9]{10})/stats', 'h_factory_stats'],
+        ['GET', '/templates', 'h_templates'],
+        ['POST', '/admin/factories/([A-Za-z0-9]{10})/template', 'h_admin_template'],
+        ['DELETE', '/admin/factories/([A-Za-z0-9]{10})/template', 'h_admin_untemplate'],
+        ['GET', '/factories/([A-Za-z0-9]{10})/screens', 'h_screens'],
+        ['POST', '/factories/([A-Za-z0-9]{10})/screens', 'h_screen_upload'],
+        ['GET', '/factories/([A-Za-z0-9]{10})/screens/(\d+)', 'h_screen_get'],
+        ['PUT', '/factories/([A-Za-z0-9]{10})/screens/(\d+)', 'h_screen_update'],
+        ['DELETE', '/factories/([A-Za-z0-9]{10})/screens/(\d+)', 'h_screen_delete'],
+        ['GET', '/push/key', 'h_push_key'],
+        ['GET', '/push/latest', 'h_push_latest'],
+        ['POST', '/account/push', 'h_push_subscribe'],
+        ['DELETE', '/account/push', 'h_push_unsubscribe'],
         ['POST', '/admin/users/(\d+)/unban', 'h_admin_user_unban'],
         ['POST', '/admin/users/(\d+)/role', 'h_admin_user_role'],
         ['GET', '/admin/roles', 'h_admin_roles'],

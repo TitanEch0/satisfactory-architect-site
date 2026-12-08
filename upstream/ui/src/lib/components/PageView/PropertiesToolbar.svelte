@@ -315,22 +315,32 @@
 			items: [
 				...communityMenuItems(),
 				{
-					label: "Save All Pages",
+					label: t("Produktionskette planen…"),
+					icon: "branch",
+					onClick: () => (editorUi.planner = true),
+				},
+				{
+					label: t("Vorlage einfügen…"),
+					icon: "add",
+					onClick: () => (editorUi.templates = true),
+				},
+				{
+					label: t("Alle Seiten speichern"),
 					icon: "save-as",
 					onClick: saveAllPages,
 				},
 				{
-					label: "Save Current Page",
+					label: t("Aktuelle Seite speichern"),
 					icon: "export",
 					onClick: saveCurrentPage,
 				},
 				{
-					label: "Load File",
+					label: t("Datei laden"),
 					icon: "load",
 					onClick: loadFile,
 				},
 				{
-					label: "Import File",
+					label: t("Datei importieren"),
 					icon: "import",
 					onClick: importFile,
 				},
@@ -340,12 +350,12 @@
 					onClick: openCollaboration,
 				}] : []),
 				{
-					label: darkTheme.value ? "Use Light Theme" : "Use Dark Theme",
+					label: darkTheme.value ? t("Helles Design") : t("Dunkles Design"),
 					icon: darkTheme.value ? "light-theme" : "dark-theme",
 					onClick: () => darkTheme.value = !darkTheme.value,
 				},
 				{
-					label: "Show changelog",
+					label: t("Änderungen des Original-Editors"),
 					icon: "note",
 					onClick: () => eventStream.emit({
 						type: "showChangelog",
@@ -353,7 +363,7 @@
 					}),
 				},
 				{
-					label: "View on GitHub",
+					label: t("Original auf GitHub"),
 					icon: "github",
 					onClick: () => openLinkInNewTab("https://github.com/ArthurHeitmann/satisfactory-architect"),
 				},
@@ -366,23 +376,23 @@
 						y: 30,
 						items: [
 							{
-								label: globals.debugConsoleLog ? "Disable Debug Log" : "Enable Debug Log",
+								label: globals.debugConsoleLog ? t("Debug-Log ausschalten") : t("Debug-Log einschalten"),
 								onClick: () => globals.debugConsoleLog = !globals.debugConsoleLog
 							},
 							{
-								label: globals.debugShowNodeIds ? "Hide Node IDs" : "Show Node IDs",
+								label: globals.debugShowNodeIds ? t("Knoten-IDs ausblenden") : t("Knoten-IDs anzeigen"),
 								onClick: () => globals.debugShowNodeIds = !globals.debugShowNodeIds
 							},
 							{
-								label: globals.debugShowEdgeIds ? "Hide Edge IDs" : "Show Edge IDs",
+								label: globals.debugShowEdgeIds ? t("Verbindungs-IDs ausblenden") : t("Verbindungs-IDs anzeigen"),
 								onClick: () => globals.debugShowEdgeIds = !globals.debugShowEdgeIds
 							},
 							{
-								label: "Check Consistency",
+								label: t("Konsistenz prüfen"),
 								onClick: () => checkDataModelConsistency(appState)
 							},
 							{
-								label: "Repair Inconsistencies",
+								label: t("Inkonsistenzen reparieren"),
 								onClick: () => repairDataModelConsistency(appState)
 							},
 						],
@@ -413,8 +423,8 @@
 			return;
 		}
 		const answer = await showConfirmationPrompt(eventStream, {
-			message: "After loading this file, any unsaved changes will be lost. \nDo you want to continue?",
-			confirmLabel: "Load",
+			message: t("Nach dem Laden dieser Datei gehen ungespeicherte Änderungen verloren.\nFortfahren?"),
+			confirmLabel: t("Laden"),
 		});
 		if (answer !== true) {
 			return;
@@ -491,16 +501,16 @@
 		<button class="click-button" onclick={() => page.history.redo()} disabled={!page.history.canRedo}>
 			<PresetSvg name={"redo"} size={18} color="currentColor" />
 		</button>
-		<button class="toggle-button" class:selected={page.view.enableGridSnap} onclick={() => page.view.enableGridSnap = !page.view.enableGridSnap} data-tooltip="Grid Snap" data-tooltip-position="bottom">
+		<button class="toggle-button" class:selected={page.view.enableGridSnap} onclick={() => page.view.enableGridSnap = !page.view.enableGridSnap} data-tooltip={t("Am Raster ausrichten")} data-tooltip-position="bottom">
 			<PresetSvg name={"grid"} size={18} color="currentColor" />
 		</button>
 	</div>
 	{@render optionButtons(aggAutoMultiplier, "", true, [
-		{v: true, display: {text: "Auto Rate"}},
+		{v: true, display: {text: t("Auto-Rate")}},
 	])}
 	{#if hasProductionNodesSelected}
 		<div class="option-group">
-			<div class="title">Multiplier</div>
+			<div class="title">{t("Multiplikator")}</div>
 			<input
 				class="multiplier-input"
 				value={floatToString(nodesMultiplier, 4)}
@@ -522,7 +532,7 @@
 	{/if}
 	{#if aggCustomColor.hasValues}
 		<div class="option-group">
-			<div class="title">Color</div>
+			<div class="title">{t("Farbe")}</div>
 			<button
 				class="click-button color-button"
 				style="--custom-color: {aggCustomColor.value ?? "--node-background-color"};"
@@ -543,9 +553,9 @@
 		</div>
 	{/if}
 	{@render optionButtons(aggPurityModifier, "", false, [
-		{v: 0.5 as const, display: {text: "Impure"}},
-		{v: 1.0 as const, display: {text: "Normal"}},
-		{v: 2.0 as const, display: {text: "Pure"}},
+		{v: 0.5 as const, display: {text: t("Unrein")}},
+		{v: 1.0 as const, display: {text: t("Normal")}},
+		{v: 2.0 as const, display: {text: t("Rein")}},
 	])}
 	{@render optionButtons(aggDisplayType, "", false, [
 		{v: "straight" as const, display: {icon: "straight-line"}},
@@ -554,7 +564,7 @@
 		{v: "teleport" as const, display: {icon: "teleport-line"}},
 	])}
 	{@render optionButtons(aggIsDrainLine, "", true, [
-		{v: true, display: {text: "Overflow Only"}},
+		{v: true, display: {text: t("Nur Überlauf")}},
 	])}
 	{@render optionButtons(aggStartOrientation, "", true, [
 		{v: "right" as const, display: {icon: "arrow-right-base-left"}},
