@@ -32,6 +32,7 @@ const PERMISSIONS = [
     'users.view'            => 'Nutzerliste mit E-Mail-Adressen sehen',
     'users.ban'             => 'Nutzer sperren und entsperren',
     'roles.manage'          => 'Rollen verwalten und Nutzern zuweisen',
+    'settings.manage'       => 'Seiten-Einstellungen ändern (z. B. Grenzen für gemeinsame Sitzungen)',
 ];
 
 
@@ -212,6 +213,15 @@ function migrate(PDO $pdo): void
         4 => <<<SQL
             ALTER TABLE users ADD COLUMN autosave_seconds INTEGER NOT NULL DEFAULT 0;
         SQL,
+        5 => <<<SQL
+            CREATE TABLE settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            UPDATE roles SET permissions = replace(permissions, ']', ',"settings.manage"]')
+                WHERE name = 'Administrator' AND permissions NOT LIKE '%settings.manage%';
+        SQL,
     ];
     foreach ($steps as $v => $sql) {
         if ($version < $v) {
@@ -234,6 +244,33 @@ function row(string $sql, array $params = []): ?array
 {
     $r = q($sql, $params)->fetch();
     return $r === false ? null : $r;
+}
+
+/* ------------------------------------------------------------------ site settings (admin panel) */
+
+/** editable settings: key => [default, min, max] */
+const SETTINGS = [
+    'collab_max_clients'        => [4, 1, 20],
+    'collab_max_rooms'          => [20, 1, 500],
+    'collab_max_rooms_per_user' => [3, 1, 50],
+];
+
+function setting(string $key): int
+{
+    return settings_stored()[$key] ?? SETTINGS[$key][0];
+}
+
+/** stored values, read once per request ($reload after a change) */
+function settings_stored(bool $reload = false): array
+{
+    static $cache = null;
+    if ($cache === null || $reload) {
+        $cache = [];
+        foreach (q('SELECT key, value FROM settings')->fetchAll() as $r) {
+            $cache[$r['key']] = (int) $r['value'];
+        }
+    }
+    return $cache;
 }
 
 /* ------------------------------------------------------------------ http */

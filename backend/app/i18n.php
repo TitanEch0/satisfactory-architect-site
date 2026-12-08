@@ -167,4 +167,6 @@ const I18N_EN = [
     'Nutzerliste mit E-Mail-Adressen sehen' => 'See user list with e-mail addresses',
     'Nutzer sperren und entsperren' => 'Ban and unban users',
     'Rollen verwalten und Nutzern zuweisen' => 'Manage roles and assign them to users',
+    'Seiten-Einstellungen ändern (z. B. Grenzen für gemeinsame Sitzungen)' => 'Change site settings (e.g. limits for shared sessions)',
+    'Ungültiger Wert für {key} (erlaubt: {min}–{max}).' => 'Invalid value for {key} (allowed: {min}–{max}).',
 ];

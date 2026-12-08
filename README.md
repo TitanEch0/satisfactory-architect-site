@@ -52,11 +52,15 @@ additions are German.
 Server: separate repo **satisfactory-architect-collab**, running on `collab.example.com` (details and deploy there).
 Site side:
 
-- `GET /api/collab/token` (logged-in users) signs `{u, n, exp}` (12 h) with HMAC-SHA256. The secret is in the server's
+- `GET /api/collab/token` (logged-in users) signs `{u, n, l, exp}` (12 h) with HMAC-SHA256. The secret is in the server's
   `config.collab.php` (0600, next to config.php, never in the release). It has the same value as `COLLAB_SECRET` of the collaboration server.
 - `/api/me` returns `collab_url` when collaboration is set up. Only then does the editor menu show "Gemeinsam bearbeiten (Multi-User)".
 - The browser sends the token as WebSocket subprotocol `auth.<token>` (`ui/src/lib/community/collab.svelte.ts`).
 - Invite links: `/?room=<id>`.
+- Limits: admin panel → **Einstellungen** (permission `settings.manage`, schema v5 table `settings`): people per session (default 4),
+  sessions in total (20) and per user (3). The collaboration server reads them from the public `GET /api/collab/limits` every minute.
+  `/api/me` returns `collab_max_clients` for the hint in the connection dialog.
+- The connection dialog has no server settings: the editor always uses `wss://collab.example.com` (`features.ts`).
 
 ## Previews, products, link previews
 

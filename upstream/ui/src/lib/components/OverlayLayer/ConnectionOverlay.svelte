@@ -10,6 +10,8 @@
 	import PresetSvg from "$lib/components/icons/PresetSvg.svelte";
 	import { t } from "$lib/community/i18n.svelte";
 	import { collabAuth } from "$lib/community/collab.svelte";
+	import { defaultCollabServerUrl } from "$lib/community/features";
+	import { session } from "$lib/community/session.svelte";
 
 	interface Props {
 		event: ShowConnectionOverlayEvent;
@@ -23,7 +25,6 @@
 
 	// Local UI state (only for things not driven by server state)
 	let activeTab: "join" | "create" = $state("join");
-	let showServerSettings = $state(false);
 	let roomToDelete: string | null = $state(null);
 
 	// Recent rooms (stored in localStorage)
@@ -35,7 +36,6 @@
 	}
 
 	// Persistent state via localStorage stores
-	const lastServerUrlStore = new LocalStorageState("lastServerUrl", serverConnection.serverUrl);
 	const recentRoomsStore = new LocalStorageState<RecentRoom[]>("recentRooms", []);
 	const recentRoomsSorted = $derived([...recentRoomsStore.value].sort((a, b) => b.lastJoined - a.lastJoined));
 
@@ -44,7 +44,6 @@
 	collabAuth.inviteRoomId = null;
 	let inviteCopied = $state(false);
 	let newRoomName = $state("");
-	let serverUrlInput = $state(lastServerUrlStore.value);
 
 	function resetTempState() {
 		roomToDelete = null;
@@ -121,25 +120,17 @@
 	}
 
 	// View is primarily driven by server state
-	type CurrentView = "choose-room" | "current-session" | "loading" | "joining" | "connection-error" | "server-settings";
+	// example.com: no "server-settings" view, everyone uses our own collaboration server
+	type CurrentView = "choose-room" | "current-session" | "loading" | "joining" | "connection-error";
 	const currentView: CurrentView = $derived.by(() => {
 		switch (serverConnection.state) {
 			case ServerConnectionState.Disconnected:
-				if (showServerSettings) {
-					return "server-settings";
-				} else if (serverConnection.lastError) {
-					return "connection-error";
-				} else {
-					return "server-settings";
-				}
+				// example.com: no server settings to fall back to – a failed connect shows the error view (with "try again")
+				return connectStarted || serverConnection.lastError ? "connection-error" : "loading";
 			case ServerConnectionState.Connecting:
 				return "loading";
 			case ServerConnectionState.Connected:
-				if (showServerSettings) {
-					return "server-settings";
-				} else {
-					return "choose-room";
-				}
+				return "choose-room";
 			case ServerConnectionState.JoiningRoom:
 			case ServerConnectionState.UploadingState:
 				return "joining";
@@ -150,10 +141,12 @@
 		}
 	});
 
-	async function joinRoom(roomId: string, serverUrl?: string) {
+	async function joinRoom(roomId: string, _serverUrl?: string) {
 		resetTempState();
-		if (serverUrl) {
-			serverConnection.setServerUrl(serverUrl);
+		if (serverConnection.serverUrl !== defaultCollabServerUrl) {
+			serverConnection.setServerUrl(defaultCollabServerUrl);
+		} else if (serverConnection.state === ServerConnectionState.Disconnected) {
+			serverConnection.connect();
 		}
 		await waitForConnected();
 		if (serverConnection.state === ServerConnectionState.Connected) {
@@ -217,12 +210,6 @@
 		serverConnection.intentionalDisconnect();
 	}
 
-	function handleServerSettingsSave() {
-		lastServerUrlStore.value = serverUrlInput;
-		serverConnection.setServerUrl(serverUrlInput);
-		showServerSettings = false;
-	}
-
 	function handleCopyRoomId() {
 		if (serverConnection.roomId) {
 			copyText(serverConnection.roomId);
@@ -237,29 +224,17 @@
 		}
 	}
 
-	function openServerSettings() {
-		serverUrlInput = serverConnection.serverUrl || lastServerUrlStore.value;
-		showServerSettings = true;
-		resetTempState();
-	}
-
-	function closeServerSettings() {
-		if (serverConnection.state === ServerConnectionState.Disconnected) {
-			onclose();
-		}
-		else {
-			showServerSettings = false;
-		}
-	}
+	let connectStarted = $state(false);
 
 	// Initialize - load server URL from storage and auto-connect
 	onMount(() => {
 		serverConnection.startKeepAlive();
-		const savedUrl = lastServerUrlStore.value;
+		// example.com: an URL saved by the (removed) server settings is ignored
+		connectStarted = true;
 		if (serverConnection.state === ServerConnectionState.Disconnected) {
-			if (savedUrl && serverConnection.serverUrl !== savedUrl) {
-				serverConnection.setServerUrl(savedUrl);
-			} else if (serverConnection.serverUrl) {
+			if (serverConnection.serverUrl !== defaultCollabServerUrl) {
+				serverConnection.setServerUrl(defaultCollabServerUrl);
+			} else {
 				serverConnection.connect();
 			}
 		}
@@ -401,14 +376,17 @@
 						{t("Erstellen")}
 					{/if}
 				</button>
+				{#if serverConnection.lastError}
+					<p class="error-text">{serverConnection.lastError}</p>
+				{/if}
 			</div>
 		{/if}
 
-		<div class="overlay-footer">
-			<button class="link-btn" onclick={openServerSettings}>
-				{t("Erweitert: Server-Einstellungen")}
-			</button>
-		</div>
+		{#if session.collabMaxClients}
+			<div class="overlay-footer">
+				<span class="limit-hint">{t("Bis zu {n} Personen pro Sitzung", { n: session.collabMaxClients })}</span>
+			</div>
+		{/if}
 
 	{:else if currentView === "current-session"}
 		<!-- Current Session View -->
@@ -484,49 +462,9 @@
 				<button class="btn primary" onclick={handleTryAgain}>
 					{t("Erneut versuchen")}
 				</button>
-				<button class="btn secondary" onclick={openServerSettings}>
-					{t("Server-Einstellungen ändern")}
-				</button>
 			</div>
 		</div>
 
-	{:else if currentView === "server-settings"}
-		<!-- Server Settings View -->
-		<div class="overlay-header">
-			<h2>{t("Server-Einstellungen")}</h2>
-			<button class="close-btn" onclick={onclose}>✕</button>
-		</div>
-
-		<div class="overlay-content">
-			<div class="field">
-				<label for="server-url">{t("Server-URL")}</label>
-				<input 
-					id="server-url"
-					type="text" 
-					bind:value={serverUrlInput}
-					placeholder="ws://..."
-				/>
-			</div>
-
-			<div class="status-row">
-				<span>{t("Status")}:</span>
-				<span class="status-text">
-					{serverConnection.state === ServerConnectionState.Disconnected ? t("Getrennt") : t("Verbunden")}
-				</span>
-			</div>
-
-			<div class="button-row">
-				<button
-					class="btn primary" onclick={handleServerSettingsSave}
-					disabled={serverConnection.state !== ServerConnectionState.Disconnected && serverConnection.serverUrl === serverUrlInput}
-				>
-					{t("Verbinden")}
-				</button>
-				<button class="btn secondary" onclick={closeServerSettings}>
-					{t("Abbrechen")}
-				</button>
-			</div>
-		</div>
 	{:else}
 		{untrack(() => { throw new Error(`Unhandled view: ${currentView}`); })}
 	{/if}
@@ -639,6 +577,11 @@
 				margin: 0;
 			}
 		}
+	}
+
+	.limit-hint {
+		font-size: 0.85em;
+		opacity: 0.7;
 	}
 
 	.overlay-footer {

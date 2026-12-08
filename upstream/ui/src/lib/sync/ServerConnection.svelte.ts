@@ -370,7 +370,8 @@ export class ServerConnection {
 	private handleErrorMessage(message: ErrorMessage): void {
 		console.error("Server error:", message);
 		this._lastError = message.message;
-		if (this.state === ServerConnectionState.JoiningRoom && message.code === ErrorCode.ROOM_NOT_FOUND) {
+		// example.com: a full room / reached session limit keeps the connection too, the dialog shows the message
+		if (this.state === ServerConnectionState.JoiningRoom && (message.code === ErrorCode.ROOM_NOT_FOUND || message.code === ErrorCode.ROOM_FULL)) {
 			this.stateMachine.transitionTo(ServerConnectionState.Connected);
 			this.clearTaskTimeout();
 			return;

@@ -10,6 +10,8 @@ class Session {
 	registrationOpen = $state(true);
 	/** WebSocket URL of our collaboration server, null when the feature is not set up */
 	collabUrl: string | null = $state(null);
+	/** how many people may be in one shared session (set in the admin panel) */
+	collabMaxClients: number | null = $state(null);
 	loaded = $state(false);
 	private pending: Promise<void> | null = null;
 
@@ -22,6 +24,7 @@ class Session {
 				this.maps = res.maps;
 				this.registrationOpen = res.registration_open;
 				this.collabUrl = res.collab_url ?? null;
+				this.collabMaxClients = res.collab_max_clients ?? null;
 			})
 			.catch((e) => {
 				console.error("Could not load session", e);

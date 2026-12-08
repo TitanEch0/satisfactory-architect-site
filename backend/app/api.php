@@ -298,6 +298,52 @@ function like(string $s): string
     return '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $s) . '%';
 }
 
+/** Limits for the collaboration server, which loads them every minute (not secret). */
+function h_collab_limits(): never
+{
+    json_out([
+        'max_clients' => setting('collab_max_clients'),
+        'max_rooms' => setting('collab_max_rooms'),
+        'max_rooms_per_user' => setting('collab_max_rooms_per_user'),
+    ]);
+}
+
+function h_admin_settings(): never
+{
+    require_perm('settings.manage');
+    $out = [];
+    foreach (SETTINGS as $key => [$default, $min, $max]) {
+        $out[$key] = ['value' => setting($key), 'default' => $default, 'min' => $min, 'max' => $max];
+    }
+    json_out(['settings' => $out]);
+}
+
+function h_admin_settings_update(): never
+{
+    $admin = require_perm('settings.manage');
+    $b = body();
+    $changes = [];
+    foreach (SETTINGS as $key => [, $min, $max]) {
+        if (!array_key_exists($key, $b)) {
+            continue;
+        }
+        $v = $b[$key];
+        if (!is_int($v) || $v < $min || $v > $max) {
+            fail(422, t('Ungültiger Wert für {key} (erlaubt: {min}–{max}).', ['key' => $key, 'min' => $min, 'max' => $max]));
+        }
+        if ($v !== setting($key)) {
+            $changes[] = $key . ' = ' . $v;
+        }
+        q('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+            [$key, (string) $v, time()]);
+    }
+    settings_stored(true);
+    if ($changes) {
+        admin_log($admin, 'settings.update', 'Einstellungen', implode(', ', $changes));
+    }
+    h_admin_settings();
+}
+
 /* ================================================================== handlers: account */
 
 function h_me(): never
@@ -309,6 +355,7 @@ function h_me(): never
         'lang' => lang(),
         'registration_open' => (bool) config()['registration_open'],
         'collab_url' => collab_enabled() ? config()['collab_url'] : null,
+        'collab_max_clients' => setting('collab_max_clients'),
     ]);
 }
 
@@ -337,7 +384,8 @@ function h_collab_token(): never
     }
     rate_limit('collab-token:' . $u['id'], 60, 3600);
     $exp = time() + 12 * 3600;
-    $payload = b64url(json_encode(['u' => (int) $u['id'], 'n' => $u['username'], 'exp' => $exp], JSON_UNESCAPED_UNICODE));
+    // l = language for the server's messages (room full, limits)
+    $payload = b64url(json_encode(['u' => (int) $u['id'], 'n' => $u['username'], 'l' => lang(), 'exp' => $exp], JSON_UNESCAPED_UNICODE));
     $sig = b64url(hash_hmac('sha256', $payload, (string) config()['collab_secret'], true));
     json_out(['token' => $payload . '.' . $sig, 'url' => config()['collab_url'], 'expires_at' => $exp]);
 }
@@ -1350,6 +1398,9 @@ function dispatch(): never
         ['GET', '/users/([A-Za-z0-9_\-]{3,24})', 'h_user_profile'],
         ['GET', '/mods/search', 'h_mod_search'],
         ['GET', '/collab/token', 'h_collab_token'],
+        ['GET', '/collab/limits', 'h_collab_limits'],
+        ['GET', '/admin/settings', 'h_admin_settings'],
+        ['PUT', '/admin/settings', 'h_admin_settings_update'],
         ['GET', '/admin/overview', 'h_admin_overview'],
         ['GET', '/admin/factories', 'h_admin_factories'],
         ['POST', '/admin/factories/([A-Za-z0-9]{10})/remove', 'h_admin_factory_remove'],

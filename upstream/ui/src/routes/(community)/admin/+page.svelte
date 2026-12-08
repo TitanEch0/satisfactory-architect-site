@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
-	import { api, formatDate, type AdminReport, type AdminUser, type FactoryMeta, type Permission, type Role } from "$lib/community/api";
+	import { api, formatDate, type AdminReport, type AdminUser, type FactoryMeta, type Permission, type Role, type SettingKey, type SiteSettings } from "$lib/community/api";
 	import { session } from "$lib/community/session.svelte";
 	import { onMount } from "svelte";
 	import { t, tn } from "$lib/community/i18n.svelte";
 
-	type Tab = "overview" | "factories" | "reports" | "users" | "roles";
+	type Tab = "overview" | "factories" | "reports" | "users" | "roles" | "settings";
 
 	// each tab needs one of these permissions
 	const tabPerms: Record<Tab, Permission[]> = {
@@ -14,8 +14,9 @@
 		reports: ["reports.manage"],
 		users: ["users.view", "users.ban", "roles.manage"],
 		roles: ["roles.manage"],
+		settings: ["settings.manage"],
 	};
-	const tabLabels = $derived<Record<Tab, string>>({ overview: t("Übersicht"), factories: t("Factories"), reports: t("Meldungen"), users: t("Nutzer"), roles: t("Rollen & Rechte") });
+	const tabLabels = $derived<Record<Tab, string>>({ overview: t("Übersicht"), factories: t("Factories"), reports: t("Meldungen"), users: t("Nutzer"), roles: t("Rollen & Rechte"), settings: t("Einstellungen") });
 	const allowedTabs = $derived((Object.keys(tabPerms) as Tab[]).filter((t) => tabPerms[t].some((p) => session.can(p))));
 	let tab: Tab = $state("overview");
 	let error = $state("");
@@ -41,6 +42,14 @@
 	let roles: Role[] = $state([]);
 	let permissionLabels: Record<string, string> = $state({});
 	let roleDraft: { id: number | null; name: string; permissions: Permission[] } | null = $state(null);
+
+	let settings: SiteSettings | null = $state(null);
+	let settingsDraft: Record<SettingKey, number> = $state({ collab_max_clients: 4, collab_max_rooms: 20, collab_max_rooms_per_user: 3 });
+	const settingFields = $derived<{ key: SettingKey; label: string; hint: string }[]>([
+		{ key: "collab_max_clients", label: t("Personen pro gemeinsamer Sitzung"), hint: t("So viele Personen können gleichzeitig in einem Raum sein. Wer darüber hinaus beitreten will, bekommt eine Meldung.") },
+		{ key: "collab_max_rooms", label: t("Gemeinsame Sitzungen gleichzeitig (gesamt)"), hint: t("Höchstzahl aktiver Räume auf dem Server.") },
+		{ key: "collab_max_rooms_per_user", label: t("Gemeinsame Sitzungen pro Nutzer"), hint: t("So viele Räume kann eine Person gleichzeitig starten.") },
+	]);
 
 	onMount(async () => {
 		await session.load();
@@ -87,6 +96,21 @@
 			roles = r.roles;
 			permissionLabels = r.permissions;
 		}
+	});
+
+	function takeSettings(s: SiteSettings) {
+		settings = s;
+		settingsDraft = { collab_max_clients: s.collab_max_clients.value, collab_max_rooms: s.collab_max_rooms.value, collab_max_rooms_per_user: s.collab_max_rooms_per_user.value };
+	}
+
+	const loadSettings = () => guarded(async () => {
+		takeSettings((await api.admin.settings()).settings);
+	});
+
+	const saveSettings = () => guarded(async () => {
+		takeSettings((await api.admin.updateSettings({ ...settingsDraft })).settings);
+		notice = t("Einstellungen gespeichert. Der Server für gemeinsame Sitzungen übernimmt sie innerhalb einer Minute.");
+		await session.load(true);
 	});
 
 	const loadRoles = () => guarded(async () => {
@@ -146,6 +170,7 @@
 		if (next === "reports") loadReports();
 		if (next === "users") loadUsers();
 		if (next === "roles") loadRoles();
+		if (next === "settings") loadSettings();
 	}
 
 	function reload() {
@@ -205,6 +230,7 @@
 		"role.update": t("Rolle geändert"),
 		"role.delete": t("Rolle gelöscht"),
 		"rating.delete": t("Bewertung gelöscht"),
+		"settings.update": t("Einstellungen geändert"),
 	});
 </script>
 
@@ -449,6 +475,21 @@
 		</div>
 	{/if}
 
+	{#if tab === "settings" && settings}
+		<form class="c-card settings" onsubmit={(e) => { e.preventDefault(); saveSettings(); }}>
+			<h2>{t("Gemeinsame Sitzungen")}</h2>
+			{#each settingFields as f (f.key)}
+				<label class="c-field">
+					<span>{f.label}</span>
+					<input type="number" required min={settings[f.key].min} max={settings[f.key].max} step="1" bind:value={settingsDraft[f.key]} />
+					<span class="c-hint">{f.hint} {t("Erlaubt: {min}–{max}, Standard: {def}.", { min: settings[f.key].min, max: settings[f.key].max, def: settings[f.key].default })}</span>
+				</label>
+			{/each}
+			<p class="c-hint">{t("Änderungen gelten innerhalb einer Minute für neue Beitritte; wer schon verbunden ist, bleibt verbunden.")}</p>
+			<button class="c-btn primary" disabled={busy}>{t("Speichern")}</button>
+		</form>
+	{/if}
+
 	{#if roleDraft}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="c-modal-backdrop" onmousedown={(e) => e.target === e.currentTarget && (roleDraft = null)}>
@@ -478,6 +519,13 @@
 {/if}
 
 <style lang="scss">
+	.settings {
+		max-width: 560px;
+		h2 {
+			margin: 0 0 14px;
+		}
+	}
+
 	.role-line {
 		margin: -8px 0 14px;
 		font-size: 0.9em;

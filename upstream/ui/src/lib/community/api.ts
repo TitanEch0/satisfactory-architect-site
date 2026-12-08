@@ -26,7 +26,12 @@ export type Permission =
 	| "ratings.manage"
 	| "users.view"
 	| "users.ban"
-	| "roles.manage";
+	| "roles.manage"
+	| "settings.manage";
+
+/** editable site settings (admin panel → Einstellungen) */
+export type SettingKey = "collab_max_clients" | "collab_max_rooms" | "collab_max_rooms_per_user";
+export type SiteSettings = Record<SettingKey, { value: number; default: number; min: number; max: number }>;
 
 /** private = only you, link = anyone with the link, public = listed in the community and on your profile */
 export type Visibility = "private" | "link" | "public";
@@ -185,7 +190,7 @@ function qs(params: Record<string, string | number | undefined | null>): string 
 }
 
 export const api = {
-	me: () => request<{ user: User | null; maps: Record<string, string>; registration_open: boolean; lang: string; collab_url: string | null }>("GET", "/me"),
+	me: () => request<{ user: User | null; maps: Record<string, string>; registration_open: boolean; lang: string; collab_url: string | null; collab_max_clients?: number }>("GET", "/me"),
 	register: (username: string, email: string, password: string, accept_privacy: boolean) =>
 		request<{ user: User }>("POST", "/auth/register", { username, email, password, accept_privacy }),
 	login: (login: string, password: string) => request<{ user: User }>("POST", "/auth/login", { login, password }),
@@ -236,6 +241,8 @@ export const api = {
 		createRole: (name: string, permissions: Permission[]) => request<{ role: Role }>("POST", "/admin/roles", { name, permissions }),
 		updateRole: (id: number, name: string, permissions: Permission[]) => request<{ role: Role }>("PUT", `/admin/roles/${id}`, { name, permissions }),
 		deleteRole: (id: number) => request<{ ok: true }>("DELETE", `/admin/roles/${id}`),
+		settings: () => request<{ settings: SiteSettings }>("GET", "/admin/settings"),
+		updateSettings: (values: Partial<Record<SettingKey, number>>) => request<{ settings: SiteSettings }>("PUT", "/admin/settings", values),
 	},
 };
 
