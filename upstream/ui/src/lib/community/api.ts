@@ -15,6 +15,7 @@ export interface User {
 	permissions?: Permission[];
 	/** 0 = off */
 	autosave_seconds?: number;
+	digest_weekly?: boolean;
 }
 
 export type Permission =
@@ -29,7 +30,8 @@ export type Permission =
 	| "roles.manage"
 	| "settings.manage"
 	| "comments.manage"
-	| "sessions.manage";
+	| "sessions.manage"
+	| "factories.feature";
 
 /** editable site settings (admin panel → Einstellungen) */
 export type SettingKey = "collab_max_clients" | "collab_max_rooms" | "collab_max_rooms_per_user" | "revisions_keep" | "game_versions";
@@ -106,6 +108,52 @@ export interface FactoryMeta {
 	derivatives?: FactoryMeta[];
 	/** feed only: shared since the feed was last opened */
 	is_new?: boolean;
+	/** power and raw resources, computed in the browser when saving (null for older saves) */
+	stats: FactoryStats | null;
+	/** recommended by the team */
+	featured: boolean;
+	featured_note: string;
+}
+
+export interface FactoryStats {
+	v: number;
+	/** MW */
+	power_use: number;
+	power_prod: number;
+	/** raw resources per minute */
+	resources: (ProductRef & { r: number })[];
+}
+
+export type NotificationType = "comment" | "rating" | "follow" | "derivative" | "invite" | "featured";
+
+export interface Notification {
+	id: number;
+	type: NotificationType;
+	actor: string | null;
+	factory: { id: string; title: string } | null;
+	data: { stars?: number; excerpt?: string; comment_id?: number; room_id?: string; factory_title?: string | null; expires_at?: number; note?: string };
+	created_at: number;
+	read: boolean;
+}
+
+export interface Collection {
+	id: string;
+	title: string;
+	description: string;
+	visibility: Visibility;
+	author: string | null;
+	is_owner: boolean;
+	count: number;
+	cover_url: string | null;
+	created_at: number;
+	updated_at: number;
+	/** only in "mine" with ?factory= */
+	contains?: boolean;
+}
+
+export interface ProfileStats {
+	stats: { shared: number; views: number; copies: number; ratings_received: number; rating_avg: number | null; featured: number; comments: number; remixed: number };
+	badges: string[];
 }
 
 export interface Comment {
@@ -161,6 +209,7 @@ export interface FactoryInput {
 	based_on?: string | null;
 	/** restoring an older version: the current state always goes into the history */
 	restore?: boolean;
+	stats?: FactoryStats;
 }
 
 /** Editable fields of a factory, as used by the forms */
@@ -255,7 +304,7 @@ function qs(params: Record<string, string | number | undefined | null>): string 
 }
 
 export const api = {
-	me: () => request<{ user: User | null; maps: Record<string, string>; registration_open: boolean; lang: string; collab_url: string | null; collab_max_clients?: number; tags?: Record<string, string>; game_versions?: string[]; feed_unread?: number }>("GET", "/me"),
+	me: () => request<{ user: User | null; maps: Record<string, string>; registration_open: boolean; lang: string; collab_url: string | null; collab_max_clients?: number; tags?: Record<string, string>; game_versions?: string[]; feed_unread?: number; notifications_unread?: number }>("GET", "/me"),
 	register: (username: string, email: string, password: string, accept_privacy: boolean) =>
 		request<{ user: User }>("POST", "/auth/register", { username, email, password, accept_privacy }),
 	login: (login: string, password: string) => request<{ user: User }>("POST", "/auth/login", { login, password }),
@@ -265,6 +314,7 @@ export const api = {
 	forgot: (email: string) => request<{ ok: true }>("POST", "/auth/forgot", { email }),
 	reset: (token: string, password: string) => request<{ ok: true }>("POST", "/auth/reset", { token, password }),
 
+	updateProfileSettings: (input: { digest_weekly?: boolean }) => request<{ user: User }>("PATCH", "/account", input),
 	updateProfile: (input: { bio?: string; autosave_seconds?: number }) => request<{ user: User }>("PATCH", "/account", input),
 	changeEmail: (email: string, password: string) => request<{ user: User }>("POST", "/account/email", { email, password }),
 	changePassword: (current: string, password: string) => request<{ ok: true }>("POST", "/account/password", { current, password }),
@@ -281,11 +331,25 @@ export const api = {
 	unrateFactory: (id: string) => request<RatingSummary>("DELETE", `/factories/${id}/rating`),
 	factoryRatings: (id: string) => request<{ ratings: { user_id: number; username: string; stars: number; updated_at: number }[] }>("GET", `/factories/${id}/ratings`),
 
-	shared: (params: { q?: string; map?: string; mod?: string; item?: string; tag?: string; version?: string; sort?: string; page?: number; user?: string }) =>
+	shared: (params: { q?: string; map?: string; mod?: string; item?: string; resource?: string; tag?: string; version?: string; sort?: string; page?: number; user?: string }) =>
 		request<Paged<FactoryMeta>>("GET", `/shared${qs(params)}`),
 	sharedMods: () => request<{ mods: (ModRef & { count: number })[] }>("GET", "/shared/mods"),
 	sharedItems: () => request<{ items: (ProductRef & { count: number })[] }>("GET", "/shared/items"),
-	userProfile: (username: string) => request<{ user: User & FollowInfo; factories: FactoryMeta[] }>("GET", `/users/${encodeURIComponent(username)}`),
+	userProfile: (username: string) => request<{ user: User & FollowInfo & ProfileStats; factories: FactoryMeta[]; collections: Collection[] }>("GET", `/users/${encodeURIComponent(username)}`),
+	notifications: () => request<{ notifications: Notification[]; unread: number }>("GET", "/notifications"),
+	markNotificationsRead: (ids?: number[]) => request<{ unread: number }>("POST", "/notifications/read", ids ? { ids } : {}),
+	highlights: () => request<{ featured: FactoryMeta[]; trending: FactoryMeta[] }>("GET", "/shared/highlights"),
+	sharedResources: () => request<{ resources: (ProductRef & { count: number })[] }>("GET", "/shared/resources"),
+	myContacts: () => request<{ contacts: { username: string; following: boolean; follower: boolean }[] }>("GET", "/account/contacts"),
+	invite: (room_id: string, usernames: string[]) => request<{ sent: number }>("POST", "/collab/invite", { room_id, usernames }),
+	myCollections: (factoryId?: string) => request<{ collections: Collection[] }>("GET", `/collections/mine${qs({ factory: factoryId })}`),
+	createCollection: (input: { title: string; description?: string; visibility?: Visibility }) => request<{ collection: Collection }>("POST", "/collections", input),
+	getCollection: (id: string) => request<{ collection: Collection; factories: FactoryMeta[]; hidden: number }>("GET", `/collections/${id}`),
+	updateCollection: (id: string, input: { title?: string; description?: string; visibility?: Visibility }) => request<{ collection: Collection }>("PUT", `/collections/${id}`, input),
+	deleteCollection: (id: string) => request<{ ok: true }>("DELETE", `/collections/${id}`),
+	addToCollection: (id: string, factoryId: string) => request<{ collection: Collection }>("POST", `/collections/${id}/items`, { factory_id: factoryId }),
+	removeFromCollection: (id: string, factoryId: string) => request<{ collection: Collection }>("DELETE", `/collections/${id}/items/${factoryId}`),
+	orderCollection: (id: string, ids: string[]) => request<{ ok: true }>("PUT", `/collections/${id}/order`, { ids }),
 	follow: (username: string) => request<FollowInfo>("PUT", `/users/${encodeURIComponent(username)}/follow`, {}),
 	unfollow: (username: string) => request<FollowInfo>("DELETE", `/users/${encodeURIComponent(username)}/follow`),
 	myFollowing: () => request<{ users: { username: string; since: number; public_factories: number }[] }>("GET", "/account/following"),
@@ -326,6 +390,8 @@ export const api = {
 		updateSettings: (values: Partial<Record<SettingKey, number | string>>) => request<{ settings: SiteSettings }>("PUT", "/admin/settings", values),
 		sessions: () => request<{ rooms: AdminSession[]; limits: { max_clients: number; max_rooms: number } }>("GET", "/admin/sessions"),
 		closeSession: (key: string) => request<{ ok: true }>("POST", `/admin/sessions/${key}/close`, {}),
+		feature: (id: string, note: string) => request<{ factory: FactoryMeta }>("POST", `/admin/factories/${id}/feature`, { note }),
+		unfeature: (id: string) => request<{ factory: FactoryMeta }>("DELETE", `/admin/factories/${id}/feature`),
 	},
 };
 

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
 require __DIR__ . '/social.php';
+require __DIR__ . '/extras.php';
 
 /* ================================================================== factories */
 
@@ -139,6 +140,9 @@ function factory_meta(array $f, ?array $viewer = null): array
         'tags' => json_decode($f['tags_json'] ?? '[]', true) ?: [],
         'comment_count' => (int) ($f['comment_count'] ?? 0),
         'bookmark_count' => (int) ($f['bookmark_count'] ?? 0),
+        'stats' => ($stats = json_decode($f['stats_json'] ?? '{}', true)) && isset($stats['v']) ? $stats : null,
+        'featured' => !empty($f['featured_at']),
+        'featured_note' => !empty($f['featured_at']) ? ($f['featured_note'] ?? '') : '',
     ];
     if ($isOwner || $isStaff) {
         $out['removed_reason'] = $f['removed_reason'];
@@ -281,6 +285,15 @@ function validate_based_on(mixed $pid, array $u): ?int
     return (int) $src['id'];
 }
 
+/** tells the original's owner that a public factory based on theirs was shared (once per factory) */
+function notify_derivative(int $factoryId, int $originalId, array $u): void
+{
+    $orig = row('SELECT user_id FROM factories WHERE id = ?', [$originalId]);
+    if ($orig !== null && !row("SELECT 1 FROM notifications WHERE type = 'derivative' AND factory_id = ?", [$factoryId])) {
+        notify((int) $orig['user_id'], 'derivative', (int) $u['id'], $factoryId);
+    }
+}
+
 function require_publish_allowed(array $u): void
 {
     if ($u['email_verified_at'] === null) {
@@ -414,6 +427,10 @@ function h_admin_settings_update(): never
 function h_me(): never
 {
     $u = current_user();
+    if ($u !== null && ($u['lang'] ?? 'de') !== lang()) {
+        q('UPDATE users SET lang = ? WHERE id = ?', [lang(), $u['id']]);   // language of e-mails sent without a request (digest)
+    }
+    maybe_send_digests();
     json_out([
         'user' => $u ? user_self($u) : null,
         'maps' => map_labels(),
@@ -424,6 +441,7 @@ function h_me(): never
         'tags' => tag_labels(),
         'game_versions' => setting_list('game_versions'),
         'feed_unread' => $u ? feed_unread($u) : 0,
+        'notifications_unread' => $u ? notifications_unread($u) : 0,
     ]);
 }
 
@@ -630,6 +648,16 @@ function h_account_update(): never
         }
         q('UPDATE users SET autosave_seconds = ? WHERE id = ?', [$secs, $u['id']]);
     }
+    if (array_key_exists('digest_weekly', $b)) {
+        if (!is_bool($b['digest_weekly'])) {
+            fail(422, 'Ungültige Einstellung.');
+        }
+        if ($b['digest_weekly'] && $u['email_verified_at'] === null) {
+            fail(403, 'Bitte bestätige zuerst deine E-Mail-Adresse.', ['code' => 'email_unverified']);
+        }
+        // start counting from now: the first summary does not repeat older notifications
+        q('UPDATE users SET digest_weekly = ?, digest_sent_at = ? WHERE id = ?', [$b['digest_weekly'] ? 1 : 0, $b['digest_weekly'] ? time() - 6 * 86400 : 0, $u['id']]);
+    }
     json_out(['user' => user_self(row('SELECT * FROM users WHERE id = ?', [$u['id']]))]);
 }
 
@@ -687,7 +715,7 @@ function h_account_delete(): never
 
 const LIST_COLUMNS = 'f.id, f.public_id, f.user_id, f.title, f.description, f.map, f.map_custom, f.mods_json, f.data_size, f.page_count, f.node_count,
     f.building_count, f.visibility, f.rating_count, f.rating_sum, f.views, f.copies, f.created_at, f.updated_at, f.shared_at, f.removed_at, f.removed_reason,
-    f.thumb_version, f.products_json, f.game_version, f.tags_json, f.comment_count, f.bookmark_count, f.based_on_id, u.username';
+    f.thumb_version, f.products_json, f.game_version, f.tags_json, f.comment_count, f.bookmark_count, f.based_on_id, f.stats_json, f.featured_at, f.featured_note, u.username';
 
 function h_my_factories(): never
 {
@@ -733,6 +761,12 @@ function h_factory_create(): never
     sync_factory_mods($id, $mods);
     q('UPDATE factories SET game_version = ?, tags_json = ?, based_on_id = ? WHERE id = ?', [$gameVersion, json_encode($tags), $basedOn, $id]);
     sync_factory_tags($id, $tags);
+    if (array_key_exists('stats', $b)) {
+        store_stats($id, validate_stats($b['stats']));
+    }
+    if ($basedOn !== null && $public) {
+        notify_derivative($id, $basedOn, $u);
+    }
     if (array_key_exists('products', $b)) {
         $products = validate_products($b['products']);
         q('UPDATE factories SET products_json = ? WHERE id = ?', [json_encode($products, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $id]);
@@ -872,7 +906,7 @@ function h_factory_update(string $pid): never
         array_push($sets, 'visibility = ?', 'is_public = ?');
         array_push($params, $visibility, $visibility === 'public' ? 1 : 0);
     }
-    if (!$sets) {
+    if (!$sets && !array_key_exists('stats', $b)) {
         fail(422, 'Keine Änderungen übergeben.');
     }
     $sets[] = 'updated_at = ?';
@@ -889,6 +923,12 @@ function h_factory_update(string $pid): never
     }
     if ($tags !== null) {
         sync_factory_tags((int) $f['id'], $tags);
+    }
+    if (array_key_exists('stats', $b)) {
+        store_stats((int) $f['id'], validate_stats($b['stats']));
+    }
+    if ($visibility === 'public' && $f['visibility'] !== 'public' && $f['based_on_id'] !== null) {
+        notify_derivative((int) $f['id'], (int) $f['based_on_id'], $u);
     }
     if ($products !== null) {
         sync_factory_products((int) $f['id'], $products);
@@ -962,11 +1002,15 @@ function h_rating_set(string $pid): never
         fail(422, 'Bitte 1 bis 5 Sterne vergeben.');
     }
     rate_limit('rate:' . $u['id'], 60, 3600);
+    $before = row('SELECT stars FROM ratings WHERE factory_id = ? AND user_id = ?', [$f['id'], $u['id']]);
     $now = time();
     q('INSERT INTO ratings (factory_id, user_id, stars, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(factory_id, user_id) DO UPDATE SET stars = excluded.stars, updated_at = excluded.updated_at',
         [$f['id'], $u['id'], $stars, $now, $now]);
     refresh_rating((int) $f['id']);
+    if ($before === null || (int) $before['stars'] !== $stars) {
+        notify((int) $f['user_id'], 'rating', (int) $u['id'], (int) $f['id'], ['stars' => $stars]);
+    }
     json_out(rating_summary($pid, $stars));
 }
 
@@ -1032,6 +1076,11 @@ function h_shared(): never
         $where[] = 'EXISTS (SELECT 1 FROM factory_products fp WHERE fp.factory_id = f.id AND fp.item_class = ?)';
         $params[] = $item;
     }
+    $resource = (string) ($_GET['resource'] ?? '');
+    if ($resource !== '' && preg_match('/^[A-Za-z0-9_]{1,80}$/', $resource)) {
+        $where[] = 'EXISTS (SELECT 1 FROM factory_resources fr WHERE fr.factory_id = f.id AND fr.item_class = ?)';
+        $params[] = $resource;
+    }
     $tag = (string) ($_GET['tag'] ?? '');
     if ($tag !== '' && array_key_exists($tag, TAGS)) {
         $where[] = 'EXISTS (SELECT 1 FROM factory_tags ft WHERE ft.factory_id = f.id AND ft.tag = ?)';
@@ -1052,6 +1101,8 @@ function h_shared(): never
         // Bayesian average: few ratings are pulled towards 3 stars
         'rating' => '(f.rating_sum + 9.0) / (f.rating_count + 3) DESC, f.rating_count DESC, f.shared_at DESC',
         'bookmarks' => 'f.bookmark_count DESC, f.shared_at DESC',
+        'power_low' => "(f.stats_json = '{}') ASC, f.power_use ASC, f.shared_at DESC",
+        'power_high' => 'f.power_use DESC, f.shared_at DESC',
         'comments' => 'f.comment_count DESC, f.shared_at DESC',
         'updated' => 'f.updated_at DESC',
         'buildings' => 'f.building_count DESC',
@@ -1190,7 +1241,8 @@ function h_user_profile(string $username): never
     }
     $rows = q('SELECT ' . LIST_COLUMNS . " FROM factories f JOIN users u ON u.id = f.user_id
         WHERE f.user_id = ? AND f.visibility = 'public' AND f.removed_at IS NULL ORDER BY f.shared_at DESC", [$u['id']])->fetchAll();
-    json_out(['user' => user_public($u) + follow_info($u, $viewer), 'factories' => array_map(fn ($f) => factory_meta($f, $viewer), $rows)]);
+    json_out(['user' => user_public($u) + follow_info($u, $viewer) + profile_stats($u), 'factories' => array_map(fn ($f) => factory_meta($f, $viewer), $rows),
+        'collections' => public_collections($u, $viewer)]);
 }
 
 function h_mod_search(): never
@@ -1507,6 +1559,22 @@ function dispatch(): never
         ['GET', '/account/bookmarks', 'h_my_bookmarks'],
         ['GET', '/account/following', 'h_my_following'],
         ['GET', '/feed', 'h_feed'],
+        ['GET', '/notifications', 'h_notifications'],
+        ['POST', '/notifications/read', 'h_notifications_read'],
+        ['GET', '/account/contacts', 'h_my_contacts'],
+        ['POST', '/collab/invite', 'h_collab_invite'],
+        ['GET', '/shared/highlights', 'h_highlights'],
+        ['GET', '/shared/resources', 'h_shared_resources'],
+        ['POST', '/admin/factories/([A-Za-z0-9]{10})/feature', 'h_admin_feature'],
+        ['DELETE', '/admin/factories/([A-Za-z0-9]{10})/feature', 'h_admin_unfeature'],
+        ['GET', '/collections/mine', 'h_my_collections'],
+        ['POST', '/collections', 'h_collection_create'],
+        ['GET', '/collections/([A-Za-z0-9]{10})', 'h_collection_get'],
+        ['PUT', '/collections/([A-Za-z0-9]{10})', 'h_collection_update'],
+        ['DELETE', '/collections/([A-Za-z0-9]{10})', 'h_collection_delete'],
+        ['POST', '/collections/([A-Za-z0-9]{10})/items', 'h_collection_add'],
+        ['DELETE', '/collections/([A-Za-z0-9]{10})/items/([A-Za-z0-9]{10})', 'h_collection_remove'],
+        ['PUT', '/collections/([A-Za-z0-9]{10})/order', 'h_collection_order'],
         ['GET', '/factories/([A-Za-z0-9]{10})/revisions', 'h_revisions'],
         ['GET', '/factories/([A-Za-z0-9]{10})/revisions/(\d+)/data', 'h_revision_data'],
         ['GET', '/factories/([A-Za-z0-9]{10})/comments', 'h_comments'],

@@ -35,6 +35,7 @@ const PERMISSIONS = [
     'settings.manage'       => 'Seiten-Einstellungen ändern (z. B. Grenzen für gemeinsame Sitzungen)',
     'comments.manage'       => 'Kommentare entfernen',
     'sessions.manage'       => 'Gemeinsame Sitzungen einsehen und beenden',
+    'factories.feature'     => 'Factories empfehlen (Startseite, „Factory der Woche“)',
 ];
 
 /** stored factory versions per factory (older ones are deleted) and the minimum time between two of them */
@@ -285,6 +286,59 @@ function migrate(PDO $pdo): void
                 WHERE name = 'Administrator' AND json_valid(permissions);
             UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'comments.manage')
                 WHERE name = 'Moderator' AND json_valid(permissions);
+        SQL,
+        // notifications + weekly digest, resource/power stats, featured factories, collections
+        7 => <<<SQL
+            CREATE TABLE notifications (
+                id INTEGER PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                type TEXT NOT NULL,
+                actor_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+                factory_id INTEGER REFERENCES factories(id) ON DELETE CASCADE,
+                data_json TEXT NOT NULL DEFAULT '{}',
+                created_at INTEGER NOT NULL,
+                read_at INTEGER
+            );
+            CREATE INDEX notifications_user ON notifications(user_id, id);
+            ALTER TABLE users ADD COLUMN digest_weekly INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE users ADD COLUMN digest_sent_at INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'de';
+            ALTER TABLE factories ADD COLUMN stats_json TEXT NOT NULL DEFAULT '{}';
+            ALTER TABLE factories ADD COLUMN power_use REAL NOT NULL DEFAULT 0;
+            CREATE TABLE factory_resources (
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                item_class TEXT NOT NULL,
+                name TEXT NOT NULL DEFAULT '',
+                icon TEXT NOT NULL DEFAULT '',
+                rate REAL NOT NULL DEFAULT 0,
+                PRIMARY KEY (factory_id, item_class)
+            );
+            CREATE INDEX factory_resources_item ON factory_resources(item_class);
+            ALTER TABLE factories ADD COLUMN featured_at INTEGER;
+            ALTER TABLE factories ADD COLUMN featured_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+            ALTER TABLE factories ADD COLUMN featured_note TEXT NOT NULL DEFAULT '';
+            CREATE INDEX factories_featured ON factories(featured_at);
+            CREATE TABLE collections (
+                id INTEGER PRIMARY KEY,
+                public_id TEXT NOT NULL UNIQUE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                visibility TEXT NOT NULL DEFAULT 'private',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE INDEX collections_user ON collections(user_id, updated_at);
+            CREATE TABLE collection_items (
+                collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                position INTEGER NOT NULL DEFAULT 0,
+                added_at INTEGER NOT NULL,
+                PRIMARY KEY (collection_id, factory_id)
+            );
+            CREATE INDEX collection_items_factory ON collection_items(factory_id);
+            UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'factories.feature')
+                WHERE name = 'Administrator' AND json_valid(permissions);
         SQL,
     ];
     foreach ($steps as $v => $sql) {
@@ -579,6 +633,7 @@ function user_self(array $u): array
         'permissions' => permissions_of($u),
         'is_admin' => permissions_of($u) !== [],   // shows the staff area
         'autosave_seconds' => (int) ($u['autosave_seconds'] ?? 0),
+        'digest_weekly' => (bool) ($u['digest_weekly'] ?? false),
     ];
 }
 

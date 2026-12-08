@@ -85,6 +85,25 @@ Site side:
   `users.feed_seen_at`). No e-mail notifications.
 - **Data export**: `GET /api/account/export` → ZIP (account.json + one editor file per factory; JSON when ZipArchive is missing).
 
+## More extras (schema v7, `backend/app/extras.php`)
+
+- **Notifications** (`notifications`, 🔔 in the menus, `/benachrichtigungen`): comment, rating (one per person, replaced),
+  follow, derivative (once per factory), invite (24 h), featured. Max 200 per user.
+- **Weekly e-mail digest** (opt-in, `users.digest_weekly`, verified e-mail only). No cron: `/api/me` starts a run at most once an hour
+  (`settings.digest_last_run`), after the response (`fastcgi_finish_request`), for up to 10 users. Mail language = `users.lang`
+  (updated by `/api/me`).
+- **Power and resources**: computed in the browser (`factoryInsights.computeStats`: buildings = multiplier, miners base rate × purity,
+  variable-power recipes count their max) and stored as `stats_json` + `factory_resources`; filter `?resource=`, sorts `power_low/high`.
+  Older saves get it when the owner opens the factory page (like thumbnails).
+- **Compare versions** (`RevisionCompare.svelte`, client-side `summarize()`), **collections** (`/sammlung/<id>`, private/link/public,
+  max 50 × 100 items; viewers only see factories they may open), **highlights** (`/api/shared/highlights`: featured by
+  `factories.feature`, trending = 7-day ratings/comments/bookmarks), **profile stats + badges** (`profile_stats()`),
+  **read-only viewer** (`/ansehen/<id>`, `drawPage()` shared with the thumbnail).
+- **Session chat** (`ChatPanel.svelte`; messages `sa_chat` through the collab server, memory only) and **direct invitations**
+  (`POST /api/collab/invite`: only follows in either direction, membership checked via the collab server's `/internal/rooms/members`).
+- **PWA**: `static/manifest.webmanifest`, icons `static/icon-*.png`, `src/service-worker.ts` (shell precached, `/img/` cached on use,
+  navigations network-first, `/api/` never cached); "App installieren" in the editor bar when the browser offers it.
+
 ## Previews, products, link previews
 
 - The browser computes both when saving (`ui/src/lib/community/factoryInsights.ts`, the server has no game data):

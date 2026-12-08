@@ -43,6 +43,9 @@
 						{t("Feed")}{#if session.feedUnread > 0}<span class="badge">{session.feedUnread > 99 ? "99+" : session.feedUnread}</span>{/if}
 					</a>
 					<a href="/konto" class:active={active("/konto")}>{t("Meine Factories")}</a>
+					<a href="/benachrichtigungen" class="bell" class:active={active("/benachrichtigungen")} title={t("Benachrichtigungen")} aria-label={t("Benachrichtigungen")}>
+						🔔{#if session.notificationsUnread > 0}<span class="badge">{session.notificationsUnread > 99 ? "99+" : session.notificationsUnread}</span>{/if}
+					</a>
 					{#if session.user.is_admin}
 						<a href="/admin" class:active={active("/admin")}>{t("Admin")}</a>
 					{/if}

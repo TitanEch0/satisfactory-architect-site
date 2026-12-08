@@ -17,6 +17,7 @@ class Session {
 	gameVersions: string[] = $state([]);
 	/** factories shared by followed users since the feed was opened last */
 	feedUnread = $state(0);
+	notificationsUnread = $state(0);
 	loaded = $state(false);
 	private pending: Promise<void> | null = null;
 
@@ -33,6 +34,7 @@ class Session {
 				this.tags = res.tags ?? {};
 				this.gameVersions = res.game_versions ?? [];
 				this.feedUnread = res.feed_unread ?? 0;
+				this.notificationsUnread = res.notifications_unread ?? 0;
 			})
 			.catch((e) => {
 				console.error("Could not load session", e);

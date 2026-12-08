@@ -4,6 +4,8 @@
 	import { api, formatDate, type FactoryMeta, type Revision } from "./api";
 	import { t, tn } from "./i18n.svelte";
 	import { saveFileToDisk } from "$lib/utilties";
+	import RevisionCompare from "./RevisionCompare.svelte";
+	import type { SaveSummary } from "./factoryInsights";
 
 	interface Props {
 		factoryId: string;
@@ -46,12 +48,48 @@
 			notice = t("Stand vom {date} wiederhergestellt. Ist die Factory in einem Editor-Tab offen, schließe den Tab und öffne sie neu.", { date: formatDate(r.saved_at, true) });
 			onRestored?.(res.factory);
 			await load();
+			dataCache.clear();
+			compareA = null;
 		} catch (e: any) {
 			error = e.message;
 		} finally {
 			busyId = null;
 		}
 	}
+
+	// compare: version A (older) with B (current state or another version)
+	let compareA: Revision | null = $state(null);
+	let compareB: number | "current" = $state("current");
+	let summaries: { a: SaveSummary; b: SaveSummary } | null = $state(null);
+	const dataCache = new Map<string, any>();
+
+	async function loadData(key: number | "current"): Promise<any> {
+		const k = String(key);
+		if (!dataCache.has(k)) dataCache.set(k, key === "current" ? await api.getFactoryData(factoryId) : await api.revisionData(factoryId, key));
+		return dataCache.get(k);
+	}
+
+	async function runCompare() {
+		if (!compareA) return;
+		error = "";
+		summaries = null;
+		try {
+			const { summarize } = await import("./factoryInsights");
+			const [da, db] = await Promise.all([loadData(compareA.id), loadData(compareB)]);
+			summaries = { a: summarize(da), b: summarize(db) };
+		} catch (e: any) {
+			error = e.message;
+		}
+	}
+
+	function startCompare(r: Revision) {
+		compareA = compareA?.id === r.id ? null : r;
+		compareB = "current";
+		summaries = null;
+		if (compareA) runCompare();
+	}
+
+	const labelOf = (key: number | "current") => key === "current" ? t("Aktuell") : formatDate(revisions.find((x) => x.id === key)?.saved_at, true);
 
 	async function download(r: Revision) {
 		busyId = r.id;
@@ -83,9 +121,28 @@
 					<span class="when">{formatDate(r.saved_at, true)}</span>
 					<span class="c-muted">{tn(r.page_count, "{n} Seite", "{n} Seiten")}, {tn(r.building_count, "1 Gebäude", "{n} Gebäude")}</span>
 					<span class="spacer"></span>
+					<button class="c-btn small" class:primary={compareA?.id === r.id} onclick={() => startCompare(r)}>{t("Vergleichen")}</button>
 					<button class="c-btn small" disabled={busyId !== null} onclick={() => download(r)}>{t("Herunterladen")}</button>
 					<button class="c-btn small primary" disabled={busyId !== null} onclick={() => restore(r)}>{busyId === r.id ? t("Lade…") : t("Wiederherstellen")}</button>
 				</li>
+				{#if compareA?.id === r.id}
+					<li class="compare-row">
+						<label class="c-hint">
+							{t("Vergleichen mit")}
+							<select class="c-input" bind:value={compareB} onchange={runCompare}>
+								<option value="current">{t("Aktueller Stand")}</option>
+								{#each revisions.filter((x) => x.id !== r.id) as o (o.id)}
+									<option value={o.id}>{formatDate(o.saved_at, true)}</option>
+								{/each}
+							</select>
+						</label>
+						{#if summaries}
+							<RevisionCompare a={summaries.a} b={summaries.b} labelA={formatDate(r.saved_at, true)} labelB={labelOf(compareB)} />
+						{:else}
+							<p class="c-muted">{t("Lade…")}</p>
+						{/if}
+					</li>
+				{/if}
 			{:else}
 				<li class="c-muted">{t("Noch keine älteren Versionen – sie entstehen, wenn du die Factory erneut speicherst.")}</li>
 			{/each}
@@ -106,6 +163,13 @@
 		align-items: center;
 		gap: 8px;
 		flex-wrap: wrap;
+	}
+	.compare-row {
+		display: block;
+		select {
+			width: auto;
+			margin-left: 6px;
+		}
 	}
 	.when {
 		font-weight: 600;

@@ -3,9 +3,36 @@
 	import { session } from "./session.svelte";
 	import { i18n, t } from "./i18n.svelte";
 	import { changelogSeen, latestChangelogId } from "./changelog";
+	import { onMount } from "svelte";
+
+	// "App installieren": the browser offers it once the page qualifies as an installable app (manifest + service worker)
+	let installPrompt: any = $state(null);
+	onMount(() => {
+		const onPrompt = (e: Event) => {
+			e.preventDefault();
+			installPrompt = e;
+		};
+		const onInstalled = () => (installPrompt = null);
+		window.addEventListener("beforeinstallprompt", onPrompt);
+		window.addEventListener("appinstalled", onInstalled);
+		return () => {
+			window.removeEventListener("beforeinstallprompt", onPrompt);
+			window.removeEventListener("appinstalled", onInstalled);
+		};
+	});
+
+	async function install() {
+		if (!installPrompt) return;
+		installPrompt.prompt();
+		await installPrompt.userChoice.catch(() => null);
+		installPrompt = null;
+	}
 </script>
 
 <div class="community-links">
+	{#if installPrompt}
+		<button class="link" onclick={install} title={t("Als App installieren – startet schneller und der Editor funktioniert auch offline")}>⬇ {t("App installieren")}</button>
+	{/if}
 	<a class="link" href="/changelog" data-sveltekit-reload title={t("Was ist neu? Alle Änderungen gegenüber dem Original")}>
 		{t("Changelog")}{#if changelogSeen.value < latestChangelogId}<span class="dot" aria-label={t("neu")}></span>{/if}
 	</a>
@@ -14,6 +41,9 @@
 		{#if session.feedUnread > 0}
 			<a class="link" href="/feed" data-sveltekit-reload title={t("Neues von Leuten, denen du folgst")}>{t("Feed")} <span class="badge">{session.feedUnread > 99 ? "99+" : session.feedUnread}</span></a>
 		{/if}
+		<a class="link" href="/benachrichtigungen" data-sveltekit-reload title={t("Benachrichtigungen")} aria-label={t("Benachrichtigungen")}>
+			🔔{#if session.notificationsUnread > 0}<span class="badge">{session.notificationsUnread > 99 ? "99+" : session.notificationsUnread}</span>{/if}
+		</a>
 		<a class="link" href="/konto" data-sveltekit-reload title={t("Meine Factories")}>{session.user.username}</a>
 	{:else if session.loaded}
 		<a class="link" href="/anmelden?next=%2F" data-sveltekit-reload>{t("Anmelden")}</a>

@@ -81,7 +81,7 @@
 	});
 </script>
 
-<section class="comments">
+<section class="comments" id="kommentare">
 	<h2>{t("Kommentare")} {#if comments.length > 0}<span class="c-muted">({comments.length})</span>{/if}</h2>
 	{#if error}<div class="c-error">{error}</div>{/if}
 	{#if notice}<div class="c-success">{notice}</div>{/if}

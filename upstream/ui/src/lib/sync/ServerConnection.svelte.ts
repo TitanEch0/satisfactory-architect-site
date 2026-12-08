@@ -16,6 +16,11 @@ import type { AppStateJson } from "../../../../server/shared/types_serialization
 import { defaultCollabServerUrl } from "$lib/community/features";
 import { collabAuth } from "$lib/community/collab.svelte";
 
+
+/** example.com: chat messages of our collaboration server */
+export interface SaChatMessage { u: number; n: string; text: string; at: number }
+export type SaChatEvent = { type: "sa_chat"; message: SaChatMessage } | { type: "sa_chat_history"; messages: SaChatMessage[] };
+
 export enum ServerConnectionState {
 	Disconnected = "Disconnected",
 	Connecting = "Connecting",
@@ -76,6 +81,14 @@ export class ServerConnection {
 
 	onUnexpectedDisconnect: ((error: string | null) => void) | null = null;
 	onUserMessage: ((message: string) => void) | null = null;
+	/** example.com: chat in shared sessions (see lib/community/ChatPanel.svelte) */
+	onChatMessage: ((event: SaChatEvent) => void) | null = null;
+
+	/** example.com: sends a chat message ("sa_chat") or asks for the room's recent messages ("sa_chat_history") */
+	async sendChat(message: { type: "sa_chat"; text: string } | { type: "sa_chat_history" }): Promise<void> {
+		if (this.state !== ServerConnectionState.InRoom) return;
+		await this.sendMessage(message as unknown as ClientMessage);
+	}
 
 	constructor(
 		appState: AppState,
@@ -238,6 +251,12 @@ export class ServerConnection {
 		}
 		if (!("type" in message)) {
 			console.warn("Invalid server message format:", message);
+			return;
+		}
+		// example.com: chat messages of our collaboration server (not part of the upstream protocol)
+		const ownType = (message as { type: string }).type;
+		if (ownType === "sa_chat" || ownType === "sa_chat_history") {
+			this.onChatMessage?.(message as unknown as SaChatEvent);
 			return;
 		}
 		switch (message.type) {

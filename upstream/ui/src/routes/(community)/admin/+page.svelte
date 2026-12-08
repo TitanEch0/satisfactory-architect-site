@@ -274,6 +274,8 @@
 		"settings.update": t("Einstellungen geändert"),
 		"comment.remove": t("Kommentar entfernt"),
 		"session.close": t("Sitzung beendet"),
+		"factory.feature": t("Factory empfohlen"),
+		"factory.unfeature": t("Empfehlung entfernt"),
 	});
 </script>
 

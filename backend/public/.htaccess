@@ -38,6 +38,15 @@ RewriteRule ^ index.html [L]
     </If>
 </IfModule>
 
+# installable app: manifest type; the service worker must never be cached by the browser
+AddType application/manifest+json .webmanifest
+<FilesMatch "^service-worker\.js$">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "no-cache"
+        Header set Service-Worker-Allowed "/"
+    </IfModule>
+</FilesMatch>
+
 <FilesMatch "^index\.html$">
     <IfModule mod_headers.c>
         Header set Cache-Control "no-cache"

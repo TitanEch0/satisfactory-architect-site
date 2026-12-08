@@ -8,14 +8,16 @@
 	import RevisionList from "$lib/community/RevisionList.svelte";
 	import FollowButton from "$lib/community/FollowButton.svelte";
 	import { page } from "$app/state";
+	import CollectionCard from "$lib/community/CollectionCard.svelte";
+	import type { Collection } from "$lib/community/api";
 
 	let factories: FactoryMeta[] = $state([]);
 	let loading = $state(true);
 	let error = $state("");
 	let notice = $state("");
-	type Tab = "factories" | "bookmarks" | "following" | "settings";
+	type Tab = "factories" | "collections" | "bookmarks" | "following" | "settings";
 	const tabFromUrl = page.url.searchParams.get("tab");
-	let tab: Tab = $state((["factories", "bookmarks", "following", "settings"] as const).find((x) => x === tabFromUrl) ?? "factories");
+	let tab: Tab = $state((["factories", "collections", "bookmarks", "following", "settings"] as const).find((x) => x === tabFromUrl) ?? "factories");
 	let bookmarks: FactoryMeta[] | null = $state(null);
 	let followingUsers: { username: string; since: number; public_factories: number; followed: boolean }[] | null = $state(null);
 	let versionsFor: FactoryMeta | null = $state(null);
@@ -28,7 +30,32 @@
 		history.replaceState(history.state, "", url.pathname + url.search);
 		if (next === "bookmarks") loadBookmarks();
 		if (next === "following") loadFollowing();
+		if (next === "collections") loadCollections();
 	}
+
+	let collections: Collection[] | null = $state(null);
+	let newCollection = $state("");
+	async function loadCollections() {
+		try {
+			collections = (await api.myCollections()).collections;
+		} catch (e: any) {
+			error = e.message;
+		}
+	}
+	const createCollection = () => run(async () => {
+		const title = newCollection.trim();
+		if (!title) return;
+		const c = (await api.createCollection({ title })).collection;
+		collections = [c, ...(collections ?? [])];
+		newCollection = "";
+		location.href = `/sammlung/${c.id}`;
+	});
+
+	let digest = $state(false);
+	const saveDigest = () => run(async () => {
+		session.user = (await api.updateProfileSettings({ digest_weekly: digest })).user;
+		flash(digest ? t("Wöchentliche Zusammenfassung ist an.") : t("Wöchentliche Zusammenfassung ist aus."));
+	});
 
 	async function loadBookmarks() {
 		try {
@@ -72,6 +99,8 @@
 		newEmail = session.user.email ?? "";
 		if (tab === "bookmarks") loadBookmarks();
 		if (tab === "following") loadFollowing();
+		if (tab === "collections") loadCollections();
+		digest = session.user.digest_weekly ?? false;
 		await loadFactories();
 	});
 
@@ -196,6 +225,7 @@
 
 	<div class="tabs">
 		<button class:active={tab === "factories"} onclick={() => openTab("factories")}>{t("Meine Factories")} ({factories.length})</button>
+		<button class:active={tab === "collections"} onclick={() => openTab("collections")}>📚 {t("Sammlungen")}{collections ? ` (${collections.length})` : ""}</button>
 		<button class:active={tab === "bookmarks"} onclick={() => openTab("bookmarks")}>🔖 {t("Gemerkt")}{bookmarks ? ` (${bookmarks.length})` : ""}</button>
 		<button class:active={tab === "following"} onclick={() => openTab("following")}>{t("Folge ich")}{followingUsers ? ` (${followingUsers.filter((u) => u.followed).length})` : ""}</button>
 		<button class:active={tab === "settings"} onclick={() => openTab("settings")}>{t("Einstellungen")}</button>
@@ -229,6 +259,25 @@
 							<button class="c-btn small danger" disabled={busy} onclick={() => deleteFactory(factory)}>{t("Löschen")}</button>
 						{/snippet}
 					</FactoryCard>
+				{/each}
+			</div>
+		{/if}
+	{:else if tab === "collections"}
+		<form class="c-row new-collection" onsubmit={(e) => { e.preventDefault(); createCollection(); }}>
+			<input class="c-input" maxlength="100" placeholder={t("Neue Sammlung, z. B. „Meine Megabase“")} bind:value={newCollection} />
+			<button class="c-btn primary" disabled={busy || !newCollection.trim()}>{t("Anlegen")}</button>
+		</form>
+		{#if collections === null}
+			<p class="c-muted">{t("Lade…")}</p>
+		{:else if collections.length === 0}
+			<div class="c-card empty">
+				<p>{t("Noch keine Sammlungen.")}</p>
+				<p class="c-muted">{t("Bündle mehrere Factories – eigene und fremde – z. B. alle Abschnitte einer Megabase. Öffentliche Sammlungen erscheinen auf deinem Profil.")}</p>
+			</div>
+		{:else}
+			<div class="grid">
+				{#each collections as c (c.id)}
+					<CollectionCard collection={c} showStatus />
 				{/each}
 			</div>
 		{/if}
@@ -329,6 +378,17 @@
 				<div class="c-actions"><button class="c-btn primary" disabled={busy}>{t("Passwort ändern")}</button></div>
 			</form>
 
+			<form class="c-card" onsubmit={(e) => { e.preventDefault(); saveDigest(); }}>
+				<h2>{t("Benachrichtigungen")}</h2>
+				<p class="c-muted" style="margin-bottom: 10px;">{t("Kommentare, Bewertungen, neue Follower, Weiterentwicklungen und Einladungen siehst du unter 🔔.")}</p>
+				<label class="c-check">
+					<input type="checkbox" bind:checked={digest} disabled={!user.email_verified} />
+					<span>{t("Wöchentliche Zusammenfassung per E-Mail")}</span>
+				</label>
+				<span class="c-hint">{t("Höchstens eine E-Mail pro Woche und nur, wenn es Neues gibt.")}</span>
+				<div class="c-actions"><button class="c-btn primary" disabled={busy || digest === (user.digest_weekly ?? false)}>{t("Speichern")}</button></div>
+			</form>
+
 			<div class="c-card">
 				<h2>{t("Meine Daten")}</h2>
 				<p class="c-muted" style="margin-bottom: 12px;">{t("Lade alles herunter, was zu deinem Konto gespeichert ist: Kontodaten, Bewertungen, Kommentare, Merkliste, wem du folgst – und jede Factory als Datei, die du im Editor wieder öffnen kannst.")}</p>
@@ -411,6 +471,13 @@
 		width: auto;
 		padding: 3px 6px;
 		font-size: 0.9em;
+	}
+	.new-collection {
+		margin-bottom: 14px;
+		max-width: 560px;
+		input {
+			flex: 1;
+		}
 	}
 	.following {
 		list-style: none;

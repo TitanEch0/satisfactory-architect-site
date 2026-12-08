@@ -11,6 +11,8 @@
 	import RevisionList from "$lib/community/RevisionList.svelte";
 	import FollowButton from "$lib/community/FollowButton.svelte";
 	import FactoryCard from "$lib/community/FactoryCard.svelte";
+	import ResourceBalance from "$lib/community/ResourceBalance.svelte";
+	import CollectionPicker from "$lib/community/CollectionPicker.svelte";
 
 	const id = $derived(page.params.id ?? "");
 
@@ -115,14 +117,14 @@
 	let backfilling = false;
 	async function backfillExtras() {
 		const f = factory as FactoryMeta | null;
-		if (!f || !f.is_owner || f.thumb_url || backfilling) return;
+		if (!f || !f.is_owner || (f.thumb_url && f.stats) || backfilling) return;
 		backfilling = true;
 		try {
 			const [{ factoryExtras }, data] = await Promise.all([import("$lib/community/factoryInsights"), api.getFactoryData(f.id)]);
 			const extras = await factoryExtras(data, f.title);
-			if (extras.thumbnail) {
+			if (extras.thumbnail || extras.stats) {
 				const updated = (await api.updateFactory(f.id, extras)).factory;
-				if (factory && factory.id === updated.id) factory = { ...factory, thumb_url: updated.thumb_url, products: updated.products };
+				if (factory && factory.id === updated.id) factory = { ...factory, thumb_url: updated.thumb_url, products: updated.products, stats: updated.stats };
 			}
 		} catch (e) {
 			console.warn("Preview could not be created", e);
@@ -217,6 +219,28 @@
 		}
 	}
 
+	async function feature() {
+		if (!factory) return;
+		const note = prompt(t("Warum empfehlt ihr diese Factory? (optional, sieht man auf der Startseite)"), "");
+		if (note === null) return;
+		try {
+			factory = { ...factory, ...(await api.admin.feature(factory.id, note.trim())).factory };
+			notice = t("Factory wird jetzt empfohlen.");
+		} catch (e: any) {
+			error = e.message;
+		}
+	}
+
+	async function unfeature() {
+		if (!factory) return;
+		try {
+			factory = { ...factory, ...(await api.admin.unfeature(factory.id)).factory };
+			notice = t("Empfehlung entfernt.");
+		} catch (e: any) {
+			error = e.message;
+		}
+	}
+
 	async function adminRestore() {
 		if (!factory) return;
 		try {
@@ -266,9 +290,12 @@
 		<div class="layout">
 			<section class="main">
 				{#if factory.thumb_url}
-					<a href={`/?open=${factory.id}`} data-sveltekit-reload title={t("Im Editor öffnen")}>
+					<a href={`/ansehen/${factory.id}`} title={t("Ansehen – nur lesen, ohne Editor-Tab")}>
 						<img class="hero" src={factory.thumb_url} alt={factory.title} width="1200" height="630" />
 					</a>
+				{/if}
+				{#if factory.featured}
+					<div class="featured-banner">🏆 {t("Vom Team empfohlen")}{factory.featured_note ? ": " + factory.featured_note : ""}</div>
 				{/if}
 				<h1>{factory.title}</h1>
 				<div class="byline">
@@ -288,10 +315,14 @@
 
 				<div class="buttons">
 					<a class="c-btn primary" href={`/?open=${factory.id}`} data-sveltekit-reload>{t("Im Editor öffnen")}</a>
+					<a class="c-btn" href={`/ansehen/${factory.id}`} title={t("Ansehen – nur lesen, ohne Editor-Tab")}>👁 {t("Ansehen")}</a>
 					<a class="c-btn" href={`/?import=${factory.id}`} data-sveltekit-reload title={t("Fügt die Seiten dieser Factory zu deinem aktuellen Arbeitsbereich hinzu")}>{t("Seiten importieren")}</a>
 					<button class="c-btn" onclick={download}>{t("JSON herunterladen")}</button>
 					{#if factory.visibility !== "private" && !factory.removed}
 						<button class="c-btn" onclick={copyLink}>{copied ? t("Kopiert ✓") : t("Link kopieren")}</button>
+					{/if}
+					{#if session.user && (factory.is_owner || (factory.visibility !== "private" && !factory.removed))}
+						<CollectionPicker factoryId={factory.id} />
 					{/if}
 					{#if canBookmark}
 						<button class="c-btn" class:primary={!factory.bookmarked} disabled={bookmarkBusy} onclick={toggleBookmark} title={t("Gemerkte Factories findest du unter „Meine Factories“ → „Gemerkt“")}>
@@ -373,6 +404,13 @@
 					</dl>
 				</div>
 
+				{#if factory.stats}
+					<div class="c-card">
+						<h2>{t("Strom & Rohstoffe")}</h2>
+						<ResourceBalance stats={factory.stats} />
+					</div>
+				{/if}
+
 				{#if factory.products.length > 0}
 					<div class="c-card">
 						<h2>{t("Produziert")}</h2>
@@ -412,12 +450,10 @@
 						<h2>{t("Deine Factory")}</h2>
 						<div class="c-row">
 							<button class="c-btn" onclick={startEdit}>{t("Details bearbeiten")}</button>
-							<button class="c-btn" onclick={() => (showRevisions = !showRevisions)}>{showRevisions ? t("Versionen ausblenden") : t("Versionen")}</button>
+							<button class="c-btn" onclick={() => (showRevisions = !showRevisions)}>{t("Versionen")}</button>
 							<button class="c-btn danger" onclick={remove}>{t("Löschen")}</button>
 						</div>
-						{#if showRevisions}
-							<RevisionList factoryId={factory.id} title={factory.title} onRestored={(f) => factory && (factory = { ...factory, ...f })} />
-						{/if}
+
 					</div>
 				{:else if session.user && factory.visibility !== "private" && !factory.removed}
 					<div class="report">
@@ -438,7 +474,7 @@
 					</div>
 				{/if}
 
-				{#if session.can("factories.remove") || session.can("ratings.manage")}
+				{#if session.can("factories.remove") || session.can("ratings.manage") || session.can("factories.feature")}
 					<div class="c-card">
 						<h2>{t("Moderation")}</h2>
 						<div class="c-row">
@@ -451,6 +487,13 @@
 							{/if}
 							{#if session.can("ratings.manage") && factory.rating_count > 0 && !ratings}
 								<button class="c-btn" onclick={loadRatings}>{t("Bewertungen")} ({factory.rating_count})</button>
+							{/if}
+							{#if session.can("factories.feature") && factory.visibility === "public" && !factory.removed}
+								{#if factory.featured}
+									<button class="c-btn" onclick={unfeature}>{t("Empfehlung entfernen")}</button>
+								{:else}
+									<button class="c-btn" onclick={feature}>🏆 {t("Empfehlen")}</button>
+								{/if}
 							{/if}
 							<a class="c-btn" href="/admin">{t("Admin-Übersicht")}</a>
 						</div>
@@ -472,6 +515,17 @@
 			</aside>
 		</div>
 	{/if}
+{/if}
+
+{#if showRevisions && factory}
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div class="c-modal-backdrop" onmousedown={(e) => e.target === e.currentTarget && (showRevisions = false)}>
+		<div class="c-modal" role="dialog" aria-modal="true">
+			<h2>{t("Versionen von „{title}“", { title: factory.title })}</h2>
+			<RevisionList factoryId={factory.id} title={factory.title} onRestored={(f) => factory && (factory = { ...factory, ...f })} />
+			<div class="c-actions" style="margin-top: 14px;"><button class="c-btn" onclick={() => (showRevisions = false)}>{t("Schließen")}</button></div>
+		</div>
+	</div>
 {/if}
 
 <style lang="scss">
@@ -603,6 +657,14 @@
 	}
 	.report {
 		text-align: right;
+	}
+	.featured-banner {
+		display: inline-block;
+		margin-bottom: 8px;
+		padding: 4px 10px;
+		border-radius: 999px;
+		background-color: color-mix(in srgb, var(--primary) 22%, transparent);
+		font-weight: 600;
 	}
 	.based-on {
 		margin: -8px 0 14px;

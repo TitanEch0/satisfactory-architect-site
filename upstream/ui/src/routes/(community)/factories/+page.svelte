@@ -14,6 +14,8 @@
 	let error = $state("");
 	let modFacets: (ModRef & { count: number })[] = $state([]);
 	let itemFacets: (ProductRef & { count: number })[] = $state([]);
+	let resourceFacets: (ProductRef & { count: number })[] = $state([]);
+	let highlights: { featured: FactoryMeta[]; trending: FactoryMeta[] } | null = $state(null);
 
 	// filters live in the URL so lists can be linked
 	const params = $derived(page.url.searchParams);
@@ -22,6 +24,7 @@
 	const mod = $derived(params.get("mod") ?? "");
 	const item = $derived(params.get("item") ?? "");
 	const tag = $derived(params.get("tag") ?? "");
+	const resource = $derived(params.get("resource") ?? "");
 	const version = $derived(params.get("version") ?? "");
 	const sort = $derived(params.get("sort") ?? "new");
 	const pageNo = $derived(Math.max(1, Number(params.get("page") ?? 1) || 1));
@@ -30,15 +33,17 @@
 		session.load();
 		api.sharedMods().then((r) => (modFacets = r.mods)).catch(() => {});
 		api.sharedItems().then((r) => (itemFacets = r.items)).catch(() => {});
+		api.sharedResources().then((r) => (resourceFacets = r.resources)).catch(() => {});
+		api.highlights().then((r) => (highlights = r)).catch(() => {});
 	});
 
 	$effect(() => {
-		const query = { q: params.get("q") ?? "", map, mod, item, tag, version, sort, page: pageNo };
+		const query = { q: params.get("q") ?? "", map, mod, item, resource, tag, version, sort, page: pageNo };
 		load(query);
 	});
 
 	let requestNo = 0;
-	async function load(query: { q: string; map: string; mod: string; item: string; tag: string; version: string; sort: string; page: number }) {
+	async function load(query: { q: string; map: string; mod: string; item: string; resource: string; tag: string; version: string; sort: string; page: number }) {
 		const no = ++requestNo;
 		loading = true;
 		error = "";
@@ -84,6 +89,40 @@
 	{/if}
 </div>
 
+{#if highlights && pageNo === 1 && !params.toString() && (highlights.featured.length > 0 || highlights.trending.length > 0)}
+	{@const week = highlights.featured[0]}
+	<section class="highlights">
+		{#if week}
+			<a class="c-card week" href={`/f/${week.id}`}>
+				{#if week.thumb_url}<img src={week.thumb_url} alt="" width="1200" height="630" />{/if}
+				<div class="week-text">
+					<span class="c-chip week-chip">🏆 {t("Factory der Woche")}</span>
+					<h2>{week.title}</h2>
+					<div class="c-muted">{t("von {author}", { author: week.author ?? "?" })}</div>
+					{#if week.featured_note}<p>{week.featured_note}</p>{/if}
+				</div>
+			</a>
+		{/if}
+		{#if highlights.featured.length > 1}
+			<h2>{t("Vom Team empfohlen")}</h2>
+			<div class="c-grid">
+				{#each highlights.featured.slice(1) as factory (factory.id)}
+					<FactoryCard {factory} />
+				{/each}
+			</div>
+		{/if}
+		{#if highlights.trending.length > 0}
+			<h2>{t("Im Trend")} <span class="c-muted small">({t("letzte 7 Tage")})</span></h2>
+			<div class="c-grid">
+				{#each highlights.trending as factory (factory.id)}
+					<FactoryCard {factory} />
+				{/each}
+			</div>
+		{/if}
+		<h2>{t("Alle Factories")}</h2>
+	</section>
+{/if}
+
 <div class="filters c-card">
 	<label class="c-field grow">
 		<span>{t("Suche")}</span>
@@ -121,6 +160,18 @@
 		</select>
 	</label>
 	<label class="c-field">
+		<span>{t("Braucht Rohstoff")}</span>
+		<select value={resource} onchange={(e) => setParam("resource", (e.target as HTMLSelectElement).value)}>
+			<option value="">{t("Alle")}</option>
+			{#if resource && !resourceFacets.some((i) => i.c === resource)}
+				<option value={resource}>{resource}</option>
+			{/if}
+			{#each resourceFacets as i (i.c)}
+				<option value={i.c}>{i.n} ({i.count})</option>
+			{/each}
+		</select>
+	</label>
+	<label class="c-field">
 		<span>{t("Tag")}</span>
 		<select value={tag} onchange={(e) => setParam("tag", (e.target as HTMLSelectElement).value)}>
 			<option value="">{t("Alle")}</option>
@@ -151,6 +202,8 @@
 			<option value="buildings">{t("Größte")}</option>
 			<option value="bookmarks">{t("Am häufigsten gemerkt")}</option>
 			<option value="comments">{t("Meiste Kommentare")}</option>
+			<option value="power_low">{t("Geringster Stromverbrauch")}</option>
+			<option value="power_high">{t("Höchster Stromverbrauch")}</option>
 		</select>
 	</label>
 </div>
@@ -205,6 +258,33 @@
 		.grow { flex: 1; min-width: 220px; }
 	}
 	.count { margin-bottom: 10px; font-size: 0.9em; }
+	.highlights {
+		margin-bottom: 18px;
+		h2 { margin: 18px 0 10px; }
+		.small { font-size: 0.7em; font-weight: 400; }
+	}
+	.week {
+		display: grid;
+		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+		gap: 18px;
+		align-items: center;
+		color: var(--text);
+		text-decoration: none;
+		@media (max-width: 760px) { grid-template-columns: 1fr; }
+		img {
+			width: 100%;
+			height: auto;
+			border-radius: var(--rounded-border-radius);
+			background-color: #0f0f0f;
+		}
+		h2 { margin: 8px 0 2px; }
+		&:hover h2 { text-decoration: underline; }
+	}
+	.week-chip {
+		background-color: var(--primary);
+		color: var(--button-primary-text-color);
+		font-weight: 600;
+	}
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));

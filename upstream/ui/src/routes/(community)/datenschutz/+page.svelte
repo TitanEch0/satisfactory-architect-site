@@ -88,6 +88,22 @@
 		and all your factories, versions, ratings, comments, bookmarks and follows are removed immediately; they may remain in server backups until those expire.
 	</p>
 
+	<h2>Notifications, collections, chat</h2>
+	<p>
+		We store notifications for you (who commented on, rated, followed, built on or recommended something of yours, and session invitations
+		with the room) until you have more than 200; they are deleted with your account. If you turn on the weekly e-mail summary, we send
+		at most one e-mail a week to your address, only when there is something new; you can turn it off in your settings at any time.
+		Collections (title, description, the factories in them) are stored with your account; public ones are visible on your profile.
+		Chat messages in shared sessions only go to the participants of the room and are only kept in memory while the room is active
+		(at most the last 100), not stored permanently. Invitations can only be sent to people you follow or who follow you.
+	</p>
+
+	<h2>App and offline use</h2>
+	<p>
+		If you install the site as an app, your browser keeps the program files and the item icons in its cache so the editor also works
+		offline. No data is sent to third parties for this; you can remove it by uninstalling the app or clearing the site data.
+	</p>
+
 	<h2>Your data</h2>
 	<p>
 		Under "My factories → Settings → My data" you can download everything stored about your account as a ZIP file (account data, ratings,
@@ -174,6 +190,23 @@
 	<p>
 		Du kannst einzelne Factories jederzeit löschen und dein Konto unter „Meine Factories → Einstellungen“ selbst löschen. Dabei werden dein Konto
 		und alle deine Factories, Versionen, Bewertungen, Kommentare, Merkliste und Folgen sofort entfernt; in Server-Backups können sie noch bis zu deren Ablauf enthalten sein.
+	</p>
+
+	<h2>Benachrichtigungen, Sammlungen, Chat</h2>
+	<p>
+		Wir speichern Benachrichtigungen für dich (wer deine Factories kommentiert, bewertet, weiterentwickelt oder empfohlen hat, wer dir folgt,
+		Einladungen zu Sitzungen samt Raum), höchstens die letzten 200; sie werden mit deinem Konto gelöscht. Schaltest du die wöchentliche
+		E-Mail-Zusammenfassung ein, senden wir höchstens eine E-Mail pro Woche an deine Adresse und nur, wenn es Neues gibt; abschalten kannst du sie
+		jederzeit in den Einstellungen. Sammlungen (Titel, Beschreibung, enthaltene Factories) werden mit deinem Konto gespeichert; öffentliche sind auf
+		deinem Profil sichtbar. Chat-Nachrichten in gemeinsamen Sitzungen gehen nur an die Teilnehmer des Raums und werden nur im Arbeitsspeicher gehalten,
+		solange der Raum aktiv ist (höchstens die letzten 100), nicht dauerhaft gespeichert. Einladungen kannst du nur an Leute schicken, denen du folgst
+		oder die dir folgen.
+	</p>
+
+	<h2>App und Offline-Nutzung</h2>
+	<p>
+		Installierst du die Seite als App, legt dein Browser die Programmdateien und die Item-Symbole in seinem Cache ab, damit der Editor auch offline
+		funktioniert. Dabei werden keine Daten an Dritte übertragen; entfernen kannst du sie, indem du die App deinstallierst oder die Website-Daten löschst.
 	</p>
 
 	<h2>Deine Daten</h2>

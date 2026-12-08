@@ -14,6 +14,7 @@
 	import { linkedFactory, session } from "$lib/community/session.svelte";
 	import { editorTabs, MAX_TABS } from "$lib/community/tabs.svelte";
 	import { editorUi } from "$lib/community/editorUi.svelte";
+	import { api } from "$lib/community/api";
 
 	interface Props {
 		event: ShowConnectionOverlayEvent;
@@ -337,6 +338,40 @@
 		editorUi.dialog = "save";
 	}
 
+	// direct invitations: people you follow or who follow you get a notification with the room
+	let contacts: { username: string; following: boolean; follower: boolean }[] | null = $state(null);
+	let inviteOpen = $state(false);
+	let inviteSelected: string[] = $state([]);
+	let inviteResult = $state("");
+
+	async function openInvite() {
+		inviteOpen = !inviteOpen;
+		inviteResult = "";
+		if (inviteOpen && contacts === null) {
+			try {
+				contacts = (await api.myContacts()).contacts;
+			} catch (e: any) {
+				inviteResult = e.message;
+			}
+		}
+	}
+
+	async function sendInvites() {
+		const roomId = serverConnection.roomId;
+		if (!roomId || inviteSelected.length === 0) return;
+		roomBusy = true;
+		inviteResult = "";
+		try {
+			const res = await api.invite(roomId, inviteSelected);
+			inviteResult = t("{n} Einladung(en) verschickt – sie erscheinen unter 🔔.", { n: res.sent });
+			inviteSelected = [];
+		} catch (e: any) {
+			inviteResult = e.message;
+		} finally {
+			roomBusy = false;
+		}
+	}
+
 	const ownLink = $derived(linkedFactory.value && linkedFactory.value.userId === session.user?.id ? linkedFactory.value : null);
 
 	const isInRoomSelection = $derived(currentView === "choose-room" || currentView === "joining" || currentView === "loading");
@@ -533,6 +568,32 @@
 						{/each}
 					</ul>
 					{#if roomError}<p class="error-text">{roomError}</p>{/if}
+				</div>
+
+				<div class="field">
+					<button class="btn secondary" onclick={openInvite}>{inviteOpen ? t("Einladen schließen") : t("Leute direkt einladen")}</button>
+					{#if inviteOpen}
+						{#if contacts === null}
+							<p class="hint-text">{t("Lade…")}</p>
+						{:else if contacts.length === 0}
+							<p class="hint-text">{t("Einladen kannst du Leute, denen du folgst oder die dir folgen. Alle anderen lädst du per Link ein.")}</p>
+						{:else}
+							<ul class="participants">
+								{#each contacts as c (c.username)}
+									{@const inRoomAlready = roomInfo.participants.some((p) => p.n === c.username)}
+									<li>
+										<label>
+											<input type="checkbox" value={c.username} bind:group={inviteSelected} disabled={inRoomAlready} />
+											{c.username}
+										</label>
+										<span class="muted">{inRoomAlready ? t("ist dabei") : c.following && c.follower ? t("folgt ihr euch") : c.following ? t("du folgst") : t("folgt dir")}</span>
+									</li>
+								{/each}
+							</ul>
+							<button class="btn secondary" disabled={roomBusy || inviteSelected.length === 0} onclick={sendInvites}>{t("Einladung senden ({n})", { n: inviteSelected.length })}</button>
+						{/if}
+						{#if inviteResult}<p class="hint-text">{inviteResult}</p>{/if}
+					{/if}
 				</div>
 
 				<div class="field">

@@ -23,7 +23,7 @@
 			<img class="thumb" src={factory.thumb_url} alt="" loading="lazy" width="1200" height="630" />
 		{/if}
 		<div class="top">
-			<h3>{factory.title}</h3>
+			<h3>{#if factory.featured}<span title={t("Vom Team empfohlen")}>🏆 </span>{/if}{factory.title}</h3>
 			{#if showStatus}
 				{#if factory.removed}
 					<span class="c-chip removed">{t("entfernt")}</span>
@@ -94,6 +94,9 @@
 			{/if}
 			{#if factory.bookmark_count > 0}
 				<span title={t("So oft gemerkt")}>🔖 {factory.bookmark_count}</span>
+			{/if}
+			{#if factory.stats && factory.stats.power_use > 0}
+				<span title={t("Stromverbrauch")}>⚡ {Math.round(factory.stats.power_use).toLocaleString()} MW</span>
 			{/if}
 			<span title={t("Zuletzt geändert")}>{formatDate(factory.visibility === "public" && !showStatus ? factory.shared_at : factory.updated_at)}</span>
 		</div>

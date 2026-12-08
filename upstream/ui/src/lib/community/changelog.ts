@@ -28,6 +28,23 @@ export const BASE = {
 
 export const CHANGELOG: ChangelogEntry[] = [
 	{
+		id: 9,
+		date: "2026-12-08",
+		title: { de: "Benachrichtigungen, Bilanz, Sammlungen, Chat und App", en: "Notifications, balance, collections, chat and app" },
+		items: [
+			{ de: "Benachrichtigungen (🔔) bei Kommentaren, Bewertungen, neuen Followern, Weiterentwicklungen deiner Factories, Einladungen und Empfehlungen – auf Wunsch als wöchentliche E-Mail-Zusammenfassung.", en: "Notifications (🔔) for comments, ratings, new followers, factories built on yours, invitations and recommendations – optionally as a weekly e-mail summary." },
+			{ de: "Strom- und Rohstoffbilanz jeder Factory (Verbrauch, Erzeugung, benötigte Rohstoffe pro Minute); die Community-Liste filtert nach Rohstoff und sortiert nach Stromverbrauch.", en: "Power and resource balance of every factory (consumption, production, raw resources per minute); the community list filters by resource and sorts by power use." },
+			{ de: "Versionen vergleichen: was sich zwischen zwei Ständen geändert hat – Seiten, Gebäude, Strom, Produkte, Rohstoffe.", en: "Compare versions: what changed between two states – pages, buildings, power, products, resources." },
+			{ de: "Sammlungen: mehrere Factories bündeln, z. B. alle Abschnitte einer Megabase – privat, per Link oder öffentlich auf dem Profil.", en: "Collections: bundle several factories, e.g. all sections of a megabase – private, by link or public on your profile." },
+			{ de: "Community-Startseite mit „Factory der Woche“, Empfehlungen des Teams und „Im Trend“ (letzte 7 Tage).", en: "Community start page with \"Factory of the week\", team recommendations and \"Trending\" (last 7 days)." },
+			{ de: "Profile mit Statistiken (geteilt, Bewertungen, Aufrufe, Kopien) und automatischen Abzeichen.", en: "Profiles with statistics (shared, ratings, views, copies) and automatic badges." },
+			{ de: "Nur-Lesen-Ansicht: geteilte Factories direkt im Browser ansehen, verschieben und zoomen – ohne Editor-Tab.", en: "Read-only view: look at shared factories right in the browser, pan and zoom – without an editor tab." },
+			{ de: "Chat in gemeinsamen Sitzungen.", en: "Chat in shared sessions." },
+			{ de: "Leute, denen du folgst oder die dir folgen, direkt in eine Sitzung einladen.", en: "Invite people you follow or who follow you straight into a session." },
+			{ de: "Als App installierbar („App installieren“): startet schneller, der Editor funktioniert auch offline.", en: "Installable as an app (\"Install app\"): starts faster, the editor also works offline." },
+		],
+	},
+	{
 		id: 8,
 		date: "2026-12-08",
 		title: { de: "Versionen, Kommentare, Merkliste, Folgen und mehr", en: "Versions, comments, bookmarks, following and more" },

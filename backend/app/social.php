@@ -128,6 +128,7 @@ function h_comment_create(string $pid): never
     q('INSERT INTO comments (factory_id, user_id, body, created_at) VALUES (?, ?, ?, ?)', [$f['id'], $u['id'], $body, time()]);
     $id = (int) db()->lastInsertId();
     refresh_comment_count((int) $f['id']);
+    notify((int) $f['user_id'], 'comment', (int) $u['id'], (int) $f['id'], ['comment_id' => $id, 'excerpt' => mb_substr($body, 0, 140)]);
     $c = row('SELECT c.*, u.username FROM comments c JOIN users u ON u.id = c.user_id WHERE c.id = ?', [$id]);
     json_out(['comment' => comment_out($c, $u, $f)], 201);
 }
@@ -251,7 +252,9 @@ function h_follow(string $username): never
         fail(422, 'Du kannst dir nicht selbst folgen.');
     }
     rate_limit('follow:' . $u['id'], 60, 3600);
-    q('INSERT OR IGNORE INTO follows (follower_id, followee_id, created_at) VALUES (?, ?, ?)', [$u['id'], $t['id'], time()]);
+    if (q('INSERT OR IGNORE INTO follows (follower_id, followee_id, created_at) VALUES (?, ?, ?)', [$u['id'], $t['id'], time()])->rowCount() > 0) {
+        notify((int) $t['id'], 'follow', (int) $u['id'], null);
+    }
     json_out(follow_info($t, $u));
 }
 
@@ -393,7 +396,7 @@ function h_account_export(): never
  * Calls the collaboration server's internal API (satisfactory-architect-collab, src/main.ts):
  * header X-Internal-Auth = HMAC-SHA256("internal-api", collab_secret).
  */
-function collab_internal(string $method, string $path): array
+function collab_internal(string $method, string $path, ?array $body = null): array
 {
     if (!collab_enabled()) {
         fail(503, 'Die Zusammenarbeit ist auf diesem Server nicht eingerichtet.');
@@ -402,11 +405,14 @@ function collab_internal(string $method, string $path): array
     $ch = curl_init($base . $path);
     curl_setopt_array($ch, [
         CURLOPT_CUSTOMREQUEST => $method,
-        CURLOPT_HTTPHEADER => ['X-Internal-Auth: ' . hash_hmac('sha256', 'internal-api', (string) config()['collab_secret']), 'Accept: application/json'],
+        CURLOPT_HTTPHEADER => ['X-Internal-Auth: ' . hash_hmac('sha256', 'internal-api', (string) config()['collab_secret']), 'Accept: application/json', 'Content-Type: application/json'],
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT => 6,
         CURLOPT_CONNECTTIMEOUT => 3,
     ]);
+    if ($body !== null) {
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
+    }
     $raw = curl_exec($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);

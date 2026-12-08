@@ -11,6 +11,7 @@
 	import { t } from "./i18n.svelte";
 	import { collabAuth } from "./collab.svelte";
 	import { editorTabs } from "./tabs.svelte";
+	import ChatPanel from "./ChatPanel.svelte";
 
 	interface Props {
 		app: AppState;
@@ -104,6 +105,8 @@
 </script>
 
 <svelte:window onkeydown={onKeyDown} />
+
+<ChatPanel {app} />
 
 {#if editorUi.dialog}
 	<FactoryDialog {app} mode={editorUi.dialog} />
