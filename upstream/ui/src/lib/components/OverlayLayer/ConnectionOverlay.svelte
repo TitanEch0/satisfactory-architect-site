@@ -9,9 +9,11 @@
 	import { globals } from "$lib/datamodel/globals.svelte";
 	import PresetSvg from "$lib/components/icons/PresetSvg.svelte";
 	import { t } from "$lib/community/i18n.svelte";
-	import { collabAuth } from "$lib/community/collab.svelte";
+	import { collabAuth, type RoomInfo } from "$lib/community/collab.svelte";
 	import { defaultCollabServerUrl } from "$lib/community/features";
-	import { session } from "$lib/community/session.svelte";
+	import { linkedFactory, session } from "$lib/community/session.svelte";
+	import { editorTabs, MAX_TABS } from "$lib/community/tabs.svelte";
+	import { editorUi } from "$lib/community/editorUi.svelte";
 
 	interface Props {
 		event: ShowConnectionOverlayEvent;
@@ -141,8 +143,19 @@
 		}
 	});
 
+	let joinError = $state("");
+
 	async function joinRoom(roomId: string, _serverUrl?: string) {
 		resetTempState();
+		joinError = "";
+		// example.com: the room's state replaces the workspace – open it in its own tab unless the current one is empty
+		if (!editorTabs.activeIsBlank(appState)) {
+			if (editorTabs.tabs.length >= MAX_TABS) {
+				joinError = t("Maximal {n} Tabs. Schließe zuerst einen Tab.", { n: MAX_TABS });
+				return;
+			}
+			await editorTabs.open(appState);
+		}
 		if (serverConnection.serverUrl !== defaultCollabServerUrl) {
 			serverConnection.setServerUrl(defaultCollabServerUrl);
 		} else if (serverConnection.state === ServerConnectionState.Disconnected) {
@@ -191,6 +204,7 @@
 			if (newRoomName) {
 				appState.name = newRoomName;
 			}
+			createdHere = true;
 			await serverConnection.createRoom(appState.toJSON());
 		}
 	}
@@ -252,6 +266,78 @@
 			});
 		}
 	});
+
+	// ------------------------------------------------------------------ example.com: participants, removing, linked factory
+	let createdHere = false;
+	let roomInfo: RoomInfo | null = $state(null);
+	let roomBusy = $state(false);
+	let roomError = $state("");
+
+	async function loadRoomInfo() {
+		const roomId = serverConnection.roomId;
+		if (!roomId || serverConnection.state !== ServerConnectionState.InRoom) return;
+		try {
+			roomInfo = await collabAuth.roomApi<RoomInfo>("GET", roomId);
+		} catch {
+			// not registered yet right after joining: the next poll gets it
+		}
+	}
+
+	$effect(() => {
+		if (serverConnection.state !== ServerConnectionState.InRoom) {
+			roomInfo = null;
+			return;
+		}
+		untrack(loadRoomInfo);
+		const timer = setInterval(loadRoomInfo, 5000);
+		return () => clearInterval(timer);
+	});
+
+	// the creator's room belongs to the factory of their tab (also when it is saved to the profile only later)
+	$effect(() => {
+		const link = linkedFactory.value;
+		const info = roomInfo;
+		const roomId = serverConnection.roomId;
+		if (!info?.is_owner || !roomId || !link || link.userId !== session.user?.id || info.factory?.id === link.id) return;
+		untrack(() => {
+			collabAuth.roomApi<RoomInfo>("PUT", roomId, "factory", { id: link.id, title: link.title })
+				.then((r) => (roomInfo = r))
+				.catch(() => {});
+		});
+	});
+
+	async function kick(p: RoomInfo["participants"][number]) {
+		const roomId = serverConnection.roomId;
+		if (!roomId || !confirm(t("{name} aus der Sitzung entfernen? {name} kann danach nicht erneut beitreten.", { name: p.n }))) return;
+		roomBusy = true;
+		roomError = "";
+		try {
+			roomInfo = await collabAuth.roomApi<RoomInfo>("POST", roomId, "kick", { u: p.u });
+		} catch (e: any) {
+			roomError = e.message;
+		} finally {
+			roomBusy = false;
+		}
+	}
+
+	async function saveToLinkedFactory() {
+		roomBusy = true;
+		try {
+			await editorUi.quickSave(appState);
+		} finally {
+			roomBusy = false;
+		}
+	}
+
+	function saveAsOwnFactory() {
+		if (roomInfo?.factory && !roomInfo.is_owner) {
+			editorTabs.setBasedOn({ id: roomInfo.factory.id, title: roomInfo.factory.title });
+		}
+		onclose();
+		editorUi.dialog = "save";
+	}
+
+	const ownLink = $derived(linkedFactory.value && linkedFactory.value.userId === session.user?.id ? linkedFactory.value : null);
 
 	const isInRoomSelection = $derived(currentView === "choose-room" || currentView === "joining" || currentView === "loading");
 </script>
@@ -316,9 +402,10 @@
 					<br>
 					{t("Länger inaktive Räume kann der Server nach einiger Zeit löschen.")}
 				</p>
-				{#if serverConnection.lastError}
-					<p class="error-text">{serverConnection.lastError}</p>
+				{#if joinError || serverConnection.lastError}
+					<p class="error-text">{joinError || serverConnection.lastError}</p>
 				{/if}
+				<p class="hint-text">{t("Die Sitzung öffnet sich in einem neuen Tab – deine offenen Factories bleiben unverändert.")}</p>
 
 				{#if recentRoomsSorted.length > 0}
 					<div class="divider"></div>
@@ -427,6 +514,49 @@
 				</button>
 				<p class="warning-text">{t("Eingeladene müssen auf dieser Seite angemeldet sein, um beizutreten.")}</p>
 			</div>
+
+			{#if roomInfo}
+				<div class="field">
+					<span class="field-label">{t("Teilnehmer")} ({roomInfo.connections}/{roomInfo.max_clients})</span>
+					<ul class="participants">
+						{#each roomInfo.participants as p (p.u)}
+							<li>
+								<span>{p.n}</span>
+								{#if p.is_owner}<span class="badge">{t("Ersteller")}</span>{/if}
+								{#if p.is_me}<span class="muted">({t("du")})</span>{/if}
+								{#if p.connections > 1}<span class="muted">×{p.connections}</span>{/if}
+								<span class="spacer"></span>
+								{#if roomInfo.is_owner && !p.is_owner}
+									<button class="link-action" disabled={roomBusy} onclick={() => kick(p)}>{t("Entfernen")}</button>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+					{#if roomError}<p class="error-text">{roomError}</p>{/if}
+				</div>
+
+				<div class="field">
+					<span class="field-label">{t("Factory")}</span>
+					{#if roomInfo.factory}
+						<p class="hint-text">
+							{roomInfo.is_owner
+								? t("Diese Sitzung gehört zu deiner Factory „{title}“ – Speichern (auch automatisch) schreibt den gemeinsamen Stand dorthin.", { title: roomInfo.factory.title })
+								: t("Diese Sitzung gehört zu „{title}“ von {owner}.", { title: roomInfo.factory.title, owner: roomInfo.owner?.n ?? "?" })}
+						</p>
+					{:else}
+						<p class="hint-text">{roomInfo.is_owner ? t("Noch mit keiner Factory gekoppelt – speichere den Stand in deinem Profil, dann wird er gekoppelt.") : t("Die Sitzung ist mit keiner Factory gekoppelt.")}</p>
+					{/if}
+					{#if roomInfo.is_owner && ownLink}
+						<button class="btn secondary" disabled={roomBusy || editorUi.saving} onclick={saveToLinkedFactory}>{t("Jetzt in „{title}“ speichern", { title: ownLink.title })}</button>
+					{:else if roomInfo.is_owner}
+						<button class="btn secondary" onclick={saveAsOwnFactory}>{t("In Profil speichern & koppeln")}</button>
+					{:else if ownLink}
+						<button class="btn secondary" disabled={roomBusy || editorUi.saving} onclick={saveToLinkedFactory}>{t("Meine Kopie „{title}“ aktualisieren", { title: ownLink.title })}</button>
+					{:else}
+						<button class="btn secondary" onclick={saveAsOwnFactory}>{t("Als eigene Factory speichern")}</button>
+					{/if}
+				</div>
+			{/if}
 
 			<div class="checkbox-field">
 				<label>
@@ -576,6 +706,54 @@
 				color: var(--background-500);
 				margin: 0;
 			}
+		}
+	}
+
+	.participants {
+		list-style: none;
+		margin: 4px 0 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		li {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+		}
+		.spacer {
+			flex: 1;
+		}
+		.muted {
+			opacity: 0.6;
+			font-size: 0.9em;
+		}
+		.badge {
+			font-size: 0.75em;
+			padding: 1px 6px;
+			border-radius: 999px;
+			background-color: color-mix(in srgb, var(--primary) 25%, transparent);
+		}
+	}
+	.field-label {
+		font-weight: 600;
+		font-size: 0.9em;
+	}
+	.hint-text {
+		font-size: 0.85em;
+		opacity: 0.75;
+		margin: 4px 0 6px;
+	}
+	.link-action {
+		background: none;
+		border: none;
+		color: var(--danger-color, #e55);
+		cursor: pointer;
+		font: inherit;
+		font-size: 0.85em;
+		padding: 0;
+		&:hover {
+			text-decoration: underline;
 		}
 	}
 

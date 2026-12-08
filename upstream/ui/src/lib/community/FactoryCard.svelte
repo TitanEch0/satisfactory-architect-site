@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatDate, type FactoryMeta } from "./api";
+	import { session } from "./session.svelte";
 	import StarRating from "./StarRating.svelte";
 	import { t, tn } from "./i18n.svelte";
 	import type { Snippet } from "svelte";
@@ -43,6 +44,9 @@
 		{/if}
 		<div class="tags">
 			<span class="c-chip" title={t("Karte / Startgebiet")}>🗺 {factory.map_label ?? t("keine Angabe")}</span>
+			{#if factory.game_version}
+				<span class="c-chip" title={t("Spielversion")}>v{factory.game_version}</span>
+			{/if}
 			{#if factory.mods.length === 0}
 				<span class="c-chip">{t("Vanilla")}</span>
 			{:else}
@@ -57,6 +61,16 @@
 				{/if}
 			{/if}
 		</div>
+		{#if factory.tags?.length}
+			<div class="tags">
+				{#each factory.tags as tag (tag)}
+					<span class="c-chip tag">#{session.tags[tag] ?? tag}</span>
+				{/each}
+			</div>
+		{/if}
+		{#if factory.is_new}
+			<span class="c-chip new">{t("neu")}</span>
+		{/if}
 		{#if shownProducts.length > 0}
 			<div class="products" title={factory.products.map((p) => p.n).join(", ")}>
 				<span class="label">{t("Produziert")}:</span>
@@ -74,6 +88,12 @@
 			<span title={t("Produktionsgebäude (Summe der Multiplikatoren)")}>{tn(factory.building_count, "1 Gebäude", "{n} Gebäude")}</span>
 			{#if factory.visibility !== "private"}
 				<span>{tn(factory.views, "{n} Aufruf", "{n} Aufrufe")}</span>
+			{/if}
+			{#if factory.comment_count > 0}
+				<span title={t("Kommentare")}>💬 {factory.comment_count}</span>
+			{/if}
+			{#if factory.bookmark_count > 0}
+				<span title={t("So oft gemerkt")}>🔖 {factory.bookmark_count}</span>
 			{/if}
 			<span title={t("Zuletzt geändert")}>{formatDate(factory.visibility === "public" && !showStatus ? factory.shared_at : factory.updated_at)}</span>
 		</div>
@@ -159,6 +179,15 @@
 		overflow: hidden;
 		white-space: pre-line;
 		overflow-wrap: anywhere;
+	}
+	.c-chip.tag {
+		background-color: color-mix(in srgb, var(--primary) 14%, transparent);
+	}
+	.c-chip.new {
+		align-self: flex-start;
+		background-color: var(--primary);
+		color: var(--background-100, #000);
+		font-weight: 600;
 	}
 	.tags {
 		display: flex;

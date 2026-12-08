@@ -38,6 +38,9 @@
 				<a href="/" data-sveltekit-reload>{t("Editor")}</a>
 				<a href="/factories" class:active={active("/factories") || active("/f")}>{t("Community-Factories")}</a>
 				{#if session.user}
+					<a href="/feed" class:active={active("/feed")} title={t("Neues von Leuten, denen du folgst")}>
+						{t("Feed")}{#if session.feedUnread > 0}<span class="badge">{session.feedUnread > 99 ? "99+" : session.feedUnread}</span>{/if}
+					</a>
 					<a href="/konto" class:active={active("/konto")}>{t("Meine Factories")}</a>
 					{#if session.user.is_admin}
 						<a href="/admin" class:active={active("/admin")}>{t("Admin")}</a>
@@ -70,6 +73,19 @@
 </div>
 
 <style lang="scss">
+	.badge {
+		display: inline-block;
+		min-width: 18px;
+		margin-left: 5px;
+		padding: 0 5px;
+		border-radius: 999px;
+		background-color: var(--primary);
+		color: var(--button-primary-text-color);
+		font-size: 0.75em;
+		font-weight: 700;
+		line-height: 18px;
+		text-align: center;
+	}
 	.community {
 		min-height: 100dvh;
 		display: flex;

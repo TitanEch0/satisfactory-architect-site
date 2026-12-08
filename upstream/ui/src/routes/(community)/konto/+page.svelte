@@ -4,13 +4,52 @@
 	import FactoryCard from "$lib/community/FactoryCard.svelte";
 	import { linkedFactory, session } from "$lib/community/session.svelte";
 	import { onMount } from "svelte";
-	import { t } from "$lib/community/i18n.svelte";
+	import { t, tn } from "$lib/community/i18n.svelte";
+	import RevisionList from "$lib/community/RevisionList.svelte";
+	import FollowButton from "$lib/community/FollowButton.svelte";
+	import { page } from "$app/state";
 
 	let factories: FactoryMeta[] = $state([]);
 	let loading = $state(true);
 	let error = $state("");
 	let notice = $state("");
-	let tab: "factories" | "settings" = $state("factories");
+	type Tab = "factories" | "bookmarks" | "following" | "settings";
+	const tabFromUrl = page.url.searchParams.get("tab");
+	let tab: Tab = $state((["factories", "bookmarks", "following", "settings"] as const).find((x) => x === tabFromUrl) ?? "factories");
+	let bookmarks: FactoryMeta[] | null = $state(null);
+	let followingUsers: { username: string; since: number; public_factories: number; followed: boolean }[] | null = $state(null);
+	let versionsFor: FactoryMeta | null = $state(null);
+
+	function openTab(next: Tab) {
+		tab = next;
+		const url = new URL(location.href);
+		if (next === "factories") url.searchParams.delete("tab");
+		else url.searchParams.set("tab", next);
+		history.replaceState(history.state, "", url.pathname + url.search);
+		if (next === "bookmarks") loadBookmarks();
+		if (next === "following") loadFollowing();
+	}
+
+	async function loadBookmarks() {
+		try {
+			bookmarks = (await api.myBookmarks()).factories;
+		} catch (e: any) {
+			error = e.message;
+		}
+	}
+
+	async function loadFollowing() {
+		try {
+			followingUsers = (await api.myFollowing()).users.map((u) => ({ ...u, followed: true }));
+		} catch (e: any) {
+			error = e.message;
+		}
+	}
+
+	const unbookmark = (f: FactoryMeta) => run(async () => {
+		await api.unbookmark(f.id);
+		bookmarks = (bookmarks ?? []).filter((x) => x.id !== f.id);
+	});
 
 	let bio = $state("");
 	let autosave = $state(0);
@@ -31,6 +70,8 @@
 		bio = session.user.bio;
 		autosave = session.user.autosave_seconds ?? 0;
 		newEmail = session.user.email ?? "";
+		if (tab === "bookmarks") loadBookmarks();
+		if (tab === "following") loadFollowing();
 		await loadFactories();
 	});
 
@@ -154,8 +195,10 @@
 	{#if error}<div class="c-error">{error}</div>{/if}
 
 	<div class="tabs">
-		<button class:active={tab === "factories"} onclick={() => (tab = "factories")}>{t("Meine Factories")} ({factories.length})</button>
-		<button class:active={tab === "settings"} onclick={() => (tab = "settings")}>{t("Einstellungen")}</button>
+		<button class:active={tab === "factories"} onclick={() => openTab("factories")}>{t("Meine Factories")} ({factories.length})</button>
+		<button class:active={tab === "bookmarks"} onclick={() => openTab("bookmarks")}>🔖 {t("Gemerkt")}{bookmarks ? ` (${bookmarks.length})` : ""}</button>
+		<button class:active={tab === "following"} onclick={() => openTab("following")}>{t("Folge ich")}{followingUsers ? ` (${followingUsers.filter((u) => u.followed).length})` : ""}</button>
+		<button class:active={tab === "settings"} onclick={() => openTab("settings")}>{t("Einstellungen")}</button>
 	</div>
 
 	{#if tab === "factories"}
@@ -182,11 +225,54 @@
 									{/each}
 								</select>
 							{/if}
+							<button class="c-btn small" onclick={() => (versionsFor = factory)} title={t("Ältere Stände ansehen und wiederherstellen")}>{t("Versionen")}</button>
 							<button class="c-btn small danger" disabled={busy} onclick={() => deleteFactory(factory)}>{t("Löschen")}</button>
 						{/snippet}
 					</FactoryCard>
 				{/each}
 			</div>
+		{/if}
+	{:else if tab === "bookmarks"}
+		{#if bookmarks === null}
+			<p class="c-muted">{t("Lade…")}</p>
+		{:else if bookmarks.length === 0}
+			<div class="c-card empty">
+				<p>{t("Noch nichts gemerkt.")}</p>
+				<p class="c-muted">{t("Auf der Seite einer geteilten Factory merkst du sie dir mit „🔖 Merken“.")}</p>
+				<a class="c-btn primary" href="/factories">{t("Zu den Community-Factories")}</a>
+			</div>
+		{:else}
+			<div class="grid">
+				{#each bookmarks as factory (factory.id)}
+					<FactoryCard {factory}>
+						{#snippet actions()}
+							<a class="c-btn small primary" href={`/?open=${factory.id}`} data-sveltekit-reload>{t("Im Editor öffnen")}</a>
+							<button class="c-btn small" disabled={busy} onclick={() => unbookmark(factory)}>{t("Entfernen")}</button>
+						{/snippet}
+					</FactoryCard>
+				{/each}
+			</div>
+		{/if}
+	{:else if tab === "following"}
+		{#if followingUsers === null}
+			<p class="c-muted">{t("Lade…")}</p>
+		{:else if followingUsers.length === 0}
+			<div class="c-card empty">
+				<p>{t("Du folgst noch niemandem.")}</p>
+				<p class="c-muted">{t("Öffne das Profil eines Erstellers (z. B. über eine Factory) und klicke auf „+ Folgen“.")}</p>
+			</div>
+		{:else}
+			<p class="c-muted" style="margin-bottom: 10px;">{t("Neue öffentliche Factories dieser Leute erscheinen in deinem")} <a href="/feed">{t("Feed")}</a>.</p>
+			<ul class="following">
+				{#each followingUsers as u (u.username)}
+					<li class="c-card">
+						<a href={`/u/${encodeURIComponent(u.username)}`}><strong>{u.username}</strong></a>
+						<span class="c-muted">{tn(u.public_factories, "1 geteilte Factory", "{n} geteilte Factories")} · {t("seit {date}", { date: formatDate(u.since) })}</span>
+						<span class="spacer"></span>
+						<FollowButton username={u.username} small bind:followed={u.followed} />
+					</li>
+				{/each}
+			</ul>
 		{/if}
 	{:else}
 		<div class="settings">
@@ -243,6 +329,12 @@
 				<div class="c-actions"><button class="c-btn primary" disabled={busy}>{t("Passwort ändern")}</button></div>
 			</form>
 
+			<div class="c-card">
+				<h2>{t("Meine Daten")}</h2>
+				<p class="c-muted" style="margin-bottom: 12px;">{t("Lade alles herunter, was zu deinem Konto gespeichert ist: Kontodaten, Bewertungen, Kommentare, Merkliste, wem du folgst – und jede Factory als Datei, die du im Editor wieder öffnen kannst.")}</p>
+				<div class="c-actions"><a class="c-btn primary" href={api.exportUrl} download>{t("Datenexport herunterladen (ZIP)")}</a></div>
+			</div>
+
 			<form class="c-card danger-zone" onsubmit={(e) => { e.preventDefault(); deleteAccount(); }}>
 				<h2>{t("Konto löschen")}</h2>
 				<p class="c-muted" style="margin-bottom: 12px;">{t("Löscht dein Konto und alle deine gespeicherten und geteilten Factories endgültig.")}</p>
@@ -256,6 +348,17 @@
 	{/if}
 {:else}
 	<p class="c-muted">{t("Lade…")}</p>
+{/if}
+
+{#if versionsFor}
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div class="c-modal-backdrop" onmousedown={(e) => e.target === e.currentTarget && (versionsFor = null)}>
+		<div class="c-modal" role="dialog" aria-modal="true">
+			<h2>{t("Versionen von „{title}“", { title: versionsFor.title })}</h2>
+			<RevisionList factoryId={versionsFor.id} title={versionsFor.title} onRestored={(f) => (factories = factories.map((x) => (x.id === f.id ? f : x)))} />
+			<div class="c-actions" style="margin-top: 14px;"><button class="c-btn" onclick={() => (versionsFor = null)}>{t("Schließen")}</button></div>
+		</div>
+	</div>
 {/if}
 
 <style lang="scss">
@@ -308,6 +411,25 @@
 		width: auto;
 		padding: 3px 6px;
 		font-size: 0.9em;
+	}
+	.following {
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		max-width: 720px;
+		li {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+		a {
+			text-decoration: none;
+		}
+		.spacer {
+			flex: 1;
+		}
 	}
 	.danger-zone {
 		border-color: var(--danger-color);

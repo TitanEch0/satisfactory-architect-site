@@ -33,7 +33,13 @@ const PERMISSIONS = [
     'users.ban'             => 'Nutzer sperren und entsperren',
     'roles.manage'          => 'Rollen verwalten und Nutzern zuweisen',
     'settings.manage'       => 'Seiten-Einstellungen ändern (z. B. Grenzen für gemeinsame Sitzungen)',
+    'comments.manage'       => 'Kommentare entfernen',
+    'sessions.manage'       => 'Gemeinsame Sitzungen einsehen und beenden',
 ];
+
+/** stored factory versions per factory (older ones are deleted) and the minimum time between two of them */
+const REVISION_MIN_INTERVAL = 600;
+const MAX_TAGS = 5;
 
 
 function config(): array
@@ -222,6 +228,64 @@ function migrate(PDO $pdo): void
             UPDATE roles SET permissions = replace(permissions, ']', ',"settings.manage"]')
                 WHERE name = 'Administrator' AND permissions NOT LIKE '%settings.manage%';
         SQL,
+        // version history, game version + tags, "based on", comments, bookmarks, follows
+        6 => <<<SQL
+            ALTER TABLE factories ADD COLUMN game_version TEXT NOT NULL DEFAULT '';
+            ALTER TABLE factories ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]';
+            ALTER TABLE factories ADD COLUMN based_on_id INTEGER REFERENCES factories(id) ON DELETE SET NULL;
+            ALTER TABLE factories ADD COLUMN comment_count INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE factories ADD COLUMN bookmark_count INTEGER NOT NULL DEFAULT 0;
+            CREATE INDEX factories_based_on ON factories(based_on_id);
+            CREATE TABLE factory_tags (
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                tag TEXT NOT NULL,
+                PRIMARY KEY (factory_id, tag)
+            );
+            CREATE INDEX factory_tags_tag ON factory_tags(tag);
+            CREATE TABLE factory_revisions (
+                id INTEGER PRIMARY KEY,
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                data BLOB NOT NULL,
+                data_size INTEGER NOT NULL,
+                page_count INTEGER NOT NULL DEFAULT 0,
+                building_count INTEGER NOT NULL DEFAULT 0,
+                saved_at INTEGER NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+            CREATE INDEX factory_revisions_factory ON factory_revisions(factory_id, created_at);
+            CREATE TABLE comments (
+                id INTEGER PRIMARY KEY,
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                body TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                edited_at INTEGER,
+                removed_at INTEGER,
+                removed_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+            );
+            CREATE INDEX comments_factory ON comments(factory_id, created_at);
+            CREATE INDEX comments_user ON comments(user_id);
+            ALTER TABLE reports ADD COLUMN comment_id INTEGER REFERENCES comments(id) ON DELETE CASCADE;
+            CREATE TABLE bookmarks (
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                factory_id INTEGER NOT NULL REFERENCES factories(id) ON DELETE CASCADE,
+                created_at INTEGER NOT NULL,
+                PRIMARY KEY (user_id, factory_id)
+            );
+            CREATE INDEX bookmarks_factory ON bookmarks(factory_id);
+            CREATE TABLE follows (
+                follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                followee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                created_at INTEGER NOT NULL,
+                PRIMARY KEY (follower_id, followee_id)
+            );
+            CREATE INDEX follows_followee ON follows(followee_id);
+            ALTER TABLE users ADD COLUMN feed_seen_at INTEGER NOT NULL DEFAULT 0;
+            UPDATE roles SET permissions = json_insert(json_insert(permissions, '$[#]', 'comments.manage'), '$[#]', 'sessions.manage')
+                WHERE name = 'Administrator' AND json_valid(permissions);
+            UPDATE roles SET permissions = json_insert(permissions, '$[#]', 'comments.manage')
+                WHERE name = 'Moderator' AND json_valid(permissions);
+        SQL,
     ];
     foreach ($steps as $v => $sql) {
         if ($version < $v) {
@@ -248,16 +312,33 @@ function row(string $sql, array $params = []): ?array
 
 /* ------------------------------------------------------------------ site settings (admin panel) */
 
-/** editable settings: key => [default, min, max] */
+/**
+ * editable settings (admin panel → Einstellungen):
+ *   int:  key => ['int', default, min, max]
+ *   list: key => ['list', default (comma separated), max entries, max length of one entry]
+ */
 const SETTINGS = [
-    'collab_max_clients'        => [4, 1, 20],
-    'collab_max_rooms'          => [20, 1, 500],
-    'collab_max_rooms_per_user' => [3, 1, 50],
+    'collab_max_clients'        => ['int', 4, 1, 20],
+    'collab_max_rooms'          => ['int', 20, 1, 500],
+    'collab_max_rooms_per_user' => ['int', 3, 1, 50],
+    'revisions_keep'            => ['int', 20, 1, 100],
+    'game_versions'             => ['list', '1.1, 1.0', 20, 20],
 ];
 
-function setting(string $key): int
+function setting(string $key): int|string
 {
-    return settings_stored()[$key] ?? SETTINGS[$key][0];
+    $def = SETTINGS[$key];
+    $v = settings_stored()[$key] ?? null;
+    if ($def[0] === 'int') {
+        return $v === null ? $def[1] : (int) $v;
+    }
+    return $v ?? $def[1];
+}
+
+/** a list setting as array (trimmed, without empty entries) */
+function setting_list(string $key): array
+{
+    return array_values(array_filter(array_map('trim', explode(',', (string) setting($key))), fn ($x) => $x !== ''));
 }
 
 /** stored values, read once per request ($reload after a change) */
@@ -267,7 +348,7 @@ function settings_stored(bool $reload = false): array
     if ($cache === null || $reload) {
         $cache = [];
         foreach (q('SELECT key, value FROM settings')->fetchAll() as $r) {
-            $cache[$r['key']] = (int) $r['value'];
+            $cache[$r['key']] = $r['value'];
         }
     }
     return $cache;

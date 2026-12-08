@@ -7,6 +7,9 @@
 <div class="community-links">
 	<a class="link" href="/factories" data-sveltekit-reload>{t("Community")}</a>
 	{#if session.user}
+		{#if session.feedUnread > 0}
+			<a class="link" href="/feed" data-sveltekit-reload title={t("Neues von Leuten, denen du folgst")}>{t("Feed")} <span class="badge">{session.feedUnread > 99 ? "99+" : session.feedUnread}</span></a>
+		{/if}
 		<a class="link" href="/konto" data-sveltekit-reload title={t("Meine Factories")}>{session.user.username}</a>
 	{:else if session.loaded}
 		<a class="link" href="/anmelden?next=%2F" data-sveltekit-reload>{t("Anmelden")}</a>
@@ -21,6 +24,17 @@
 		gap: 2px;
 		margin-right: 8px;
 		flex-shrink: 0;
+	}
+	.badge {
+		display: inline-block;
+		min-width: 16px;
+		padding: 0 4px;
+		border-radius: 999px;
+		background-color: var(--primary);
+		color: var(--button-primary-text-color);
+		font-size: 0.75em;
+		font-weight: 700;
+		text-align: center;
 	}
 	.link {
 		padding: 3px 8px;

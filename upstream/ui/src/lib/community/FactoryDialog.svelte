@@ -7,6 +7,7 @@
 	import { linkedFactory, session } from "./session.svelte";
 	import { onMount } from "svelte";
 	import { t } from "./i18n.svelte";
+	import { editorTabs } from "./tabs.svelte";
 
 	interface Props {
 		app: AppState;
@@ -21,7 +22,10 @@
 		map_custom: "",
 		mods: [],
 		visibility: "private",
+		tags: [],
+		game_version: session.gameVersions[0] ?? "",
 	});
+	const basedOn = $derived(editorTabs.active?.basedOn ?? null);
 	let existing: FactoryMeta | null = $state(null);
 	let loading = $state(true);
 	let busy = $state(false);
@@ -45,6 +49,7 @@
 		if (mode === "share" && session.user?.email_verified && !existing?.removed && values.visibility === "private") {
 			values.visibility = "link";
 		}
+		if (existing === null && !values.game_version) values.game_version = session.gameVersions[0] ?? "";
 		loading = false;
 	});
 
@@ -67,7 +72,7 @@
 			}
 			const res = existing && !asNew
 				? await api.updateFactory(existing.id, input)
-				: await api.createFactory(input);
+				: await api.createFactory({ ...input, based_on: basedOn?.id ?? null });
 			linkedFactory.value = { id: res.factory.id, title: res.factory.title, userId: session.user!.id };
 			editorUi.savedNow(data);
 			app.name = res.factory.title;
@@ -149,6 +154,11 @@
 				{#if existing}
 					<p class="c-hint" style="margin-bottom: 12px;">
 						{t("Dieser Arbeitsbereich gehört zu deiner Factory „{title}“. „Aktualisieren“ überschreibt sie mit dem aktuellen Stand.", { title: existing.title })}
+					</p>
+				{/if}
+				{#if basedOn && !existing}
+					<p class="c-hint" style="margin-bottom: 12px;">
+						{t("Basiert auf „{title}“ – beim Teilen wird das Original verlinkt.", { title: basedOn.title })}
 					</p>
 				{/if}
 				{#if existing?.removed}

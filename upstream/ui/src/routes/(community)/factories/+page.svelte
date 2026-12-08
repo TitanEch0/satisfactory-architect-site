@@ -21,6 +21,8 @@
 	const map = $derived(params.get("map") ?? "");
 	const mod = $derived(params.get("mod") ?? "");
 	const item = $derived(params.get("item") ?? "");
+	const tag = $derived(params.get("tag") ?? "");
+	const version = $derived(params.get("version") ?? "");
 	const sort = $derived(params.get("sort") ?? "new");
 	const pageNo = $derived(Math.max(1, Number(params.get("page") ?? 1) || 1));
 
@@ -31,12 +33,12 @@
 	});
 
 	$effect(() => {
-		const query = { q: params.get("q") ?? "", map, mod, item, sort, page: pageNo };
+		const query = { q: params.get("q") ?? "", map, mod, item, tag, version, sort, page: pageNo };
 		load(query);
 	});
 
 	let requestNo = 0;
-	async function load(query: { q: string; map: string; mod: string; item: string; sort: string; page: number }) {
+	async function load(query: { q: string; map: string; mod: string; item: string; tag: string; version: string; sort: string; page: number }) {
 		const no = ++requestNo;
 		loading = true;
 		error = "";
@@ -119,6 +121,27 @@
 		</select>
 	</label>
 	<label class="c-field">
+		<span>{t("Tag")}</span>
+		<select value={tag} onchange={(e) => setParam("tag", (e.target as HTMLSelectElement).value)}>
+			<option value="">{t("Alle")}</option>
+			{#each Object.entries(session.tags) as [key, label] (key)}
+				<option value={key}>{label}</option>
+			{/each}
+		</select>
+	</label>
+	<label class="c-field">
+		<span>{t("Spielversion")}</span>
+		<select value={version} onchange={(e) => setParam("version", (e.target as HTMLSelectElement).value)}>
+			<option value="">{t("Alle")}</option>
+			{#if version && !session.gameVersions.includes(version)}
+				<option value={version}>{version}</option>
+			{/if}
+			{#each session.gameVersions as v (v)}
+				<option value={v}>{v}</option>
+			{/each}
+		</select>
+	</label>
+	<label class="c-field">
 		<span>{t("Sortierung")}</span>
 		<select value={sort} onchange={(e) => setParam("sort", (e.target as HTMLSelectElement).value)}>
 			<option value="new">{t("Neueste")}</option>
@@ -126,6 +149,8 @@
 			<option value="popular">{t("Beliebteste")}</option>
 			<option value="updated">{t("Zuletzt aktualisiert")}</option>
 			<option value="buildings">{t("Größte")}</option>
+			<option value="bookmarks">{t("Am häufigsten gemerkt")}</option>
+			<option value="comments">{t("Meiste Kommentare")}</option>
 		</select>
 	</label>
 </div>

@@ -52,6 +52,37 @@ function map_labels(): array
 }
 
 /** @return array<string,string> */
+/** factory tags: key => [German, English] (filter in the community list, max. MAX_TAGS per factory) */
+const TAGS = [
+    'early'      => ['Early Game', 'Early game'],
+    'mid'        => ['Mid Game', 'Mid game'],
+    'late'       => ['Late Game', 'Late game'],
+    'project'    => ['Weltraumaufzug / Projektteile', 'Space elevator / project parts'],
+    'beginner'   => ['Einsteigerfreundlich', 'Beginner-friendly'],
+    'compact'    => ['Kompakt', 'Compact'],
+    'modular'    => ['Modular', 'Modular'],
+    'efficient'  => ['Ressourcen-effizient', 'Resource-efficient'],
+    'alternate'  => ['Alternative Rezepte', 'Alternate recipes'],
+    'power'      => ['Strom', 'Power'],
+    'nuclear'    => ['Nuklear', 'Nuclear'],
+    'oil'        => ['Öl & Kunststoff', 'Oil & plastics'],
+    'fluids'     => ['Flüssigkeiten & Gase', 'Fluids & gases'],
+    'trains'     => ['Züge', 'Trains'],
+    'drones'     => ['Drohnen', 'Drones'],
+    'vehicles'   => ['Fahrzeuge', 'Vehicles'],
+    'sink'       => ['AWESOME-Sink', 'AWESOME Sink'],
+    'megabase'   => ['Megabase', 'Megabase'],
+];
+
+function tag_labels(): array
+{
+    $out = [];
+    foreach (TAGS as $k => [$de, $en]) {
+        $out[$k] = lang() === 'en' ? $en : $de;
+    }
+    return $out;
+}
+
 function permission_labels(): array
 {
     $out = [];
@@ -169,4 +200,23 @@ const I18N_EN = [
     'Rollen verwalten und Nutzern zuweisen' => 'Manage roles and assign them to users',
     'Seiten-Einstellungen ändern (z. B. Grenzen für gemeinsame Sitzungen)' => 'Change site settings (e.g. limits for shared sessions)',
     'Ungültiger Wert für {key} (erlaubt: {min}–{max}).' => 'Invalid value for {key} (allowed: {min}–{max}).',
+    'Kommentare entfernen' => 'Remove comments',
+    'Gemeinsame Sitzungen einsehen und beenden' => 'View and end shared sessions',
+    'Bitte höchstens {n} Tags wählen.' => 'Please choose at most {n} tags.',
+    'Unbekannter Tag.' => 'Unknown tag.',
+    'Unbekannte Spielversion.' => 'Unknown game version.',
+    'Ungültige Angabe zum Original.' => 'Invalid original factory.',
+    'Ungültige Liste für {key} (höchstens {n} Einträge, je bis {len} Zeichen, ohne Sonderzeichen).' => 'Invalid list for {key} (at most {n} entries, each up to {len} characters, no special characters).',
+    'Version nicht gefunden.' => 'Version not found.',
+    'Kommentare gibt es nur bei öffentlichen Factories.' => 'Only public factories have comments.',
+    'Bitte schreib einen Kommentar.' => 'Please write a comment.',
+    'Kommentar' => 'Comment',
+    'Bitte bestätige zuerst deine E-Mail-Adresse, um zu kommentieren.' => 'Please confirm your e-mail address first to comment.',
+    'Kommentar nicht gefunden.' => 'Comment not found.',
+    'Das ist nicht dein Kommentar.' => 'This is not your comment.',
+    'Du hast diesen Kommentar bereits gemeldet.' => 'You have already reported this comment.',
+    'Du kannst dir nicht selbst folgen.' => 'You cannot follow yourself.',
+    'Sitzung nicht gefunden.' => 'Session not found.',
+    'Der Server für gemeinsame Sitzungen ist gerade nicht erreichbar.' => 'The shared session server cannot be reached right now.',
+    "Deine Daten von {site}.\n\naccount.json: Konto, Bewertungen, Kommentare, Merkliste, Folgen.\nfactories/: jede Factory als Datei, die du im Editor über „Öffnen“ laden kannst.\n" => "Your data from {site}.\n\naccount.json: account, ratings, comments, bookmarks, follows.\nfactories/: every factory as a file you can load in the editor with \"Open\".\n",
 ];

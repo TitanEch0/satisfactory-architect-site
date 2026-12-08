@@ -74,7 +74,9 @@
 				const data = await api.getFactoryData(id, true);
 				data.name = meta.title;
 				const link = meta.is_owner && session.user ? { id: meta.id, title: meta.title, userId: session.user.id } : null;
-				await editorTabs.open(app, { json: data, title: meta.title, link, saved: !!link });
+				// a copy of someone else's public factory remembers its origin ("Basiert auf …" when saved)
+				const basedOn = !meta.is_owner && meta.visibility === "public" ? { id: meta.id, title: meta.title } : null;
+				await editorTabs.open(app, { json: data, title: meta.title, link, saved: !!link, basedOn });
 				editorUi.toast(meta.is_owner ? t("„{title}“ in neuem Tab geöffnet", { title: meta.title }) : t("Kopie von „{title}“ in neuem Tab geöffnet – speichere sie in deinem Profil, um sie zu behalten", { title: meta.title }), "info", 6000);
 			} else {
 				const data = await api.getFactoryData(id, true);

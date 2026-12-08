@@ -60,3 +60,6 @@
 .c-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 8px; }
 .c-muted { color: var(--background-600); }
 .c-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* grid of factory cards */
+.c-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }

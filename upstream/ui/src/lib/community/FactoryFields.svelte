@@ -13,6 +13,14 @@
 
 	const verified = $derived(session.user?.email_verified === true);
 
+	const MAX_TAGS = 5;
+	// a factory keeps its version even when the admins removed it from the list since
+	const versionOptions = $derived(values.game_version && !session.gameVersions.includes(values.game_version) ? [...session.gameVersions, values.game_version] : session.gameVersions);
+
+	function toggleTag(key: string) {
+		values.tags = values.tags.includes(key) ? values.tags.filter((x) => x !== key) : [...values.tags, key];
+	}
+
 	const visibilityOptions = $derived<{ value: Visibility; label: string; icon: string; hint: string }[]>([
 		{ value: "private", label: t("Privat"), icon: "🔒", hint: t("Nur du siehst sie.") },
 		{ value: "link", label: t("Per Link"), icon: "🔗", hint: t("Jeder mit dem Link kann sie öffnen; nicht in Listen.") },
@@ -51,6 +59,28 @@
 	<ModPicker bind:selected={values.mods} />
 </div>
 
+<label class="c-field">
+	<span>{t("Spielversion")}</span>
+	<select bind:value={values.game_version}>
+		<option value="">– {t("keine Angabe")} –</option>
+		{#each versionOptions as v (v)}
+			<option value={v}>{v}</option>
+		{/each}
+	</select>
+</label>
+
+<div class="c-field">
+	<span>{t("Tags")} <span class="c-muted">({t("bis zu {n}, für die Suche in der Community", { n: MAX_TAGS })})</span></span>
+	<div class="tag-picker">
+		{#each Object.entries(session.tags) as [key, label] (key)}
+			{@const on = values.tags.includes(key)}
+			<button type="button" class="tag" class:on aria-pressed={on} disabled={!on && values.tags.length >= MAX_TAGS} onclick={() => toggleTag(key)}>
+				{on ? "✓ " : ""}{label}
+			</button>
+		{/each}
+	</div>
+</div>
+
 <div class="c-field">
 	<span>{t("Sichtbarkeit")}</span>
 	<div class="visibility">
@@ -73,6 +103,30 @@
 </div>
 
 <style lang="scss">
+	.tag-picker {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.tag {
+		padding: 3px 10px;
+		border-radius: 999px;
+		border: 1px solid var(--background-300);
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		font-size: 0.85em;
+		cursor: pointer;
+		&.on {
+			border-color: var(--primary);
+			background-color: color-mix(in srgb, var(--primary) 18%, transparent);
+		}
+		&:disabled {
+			opacity: 0.4;
+			cursor: not-allowed;
+		}
+	}
+
 	.visibility {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);

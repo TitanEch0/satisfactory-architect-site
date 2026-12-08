@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
+require __DIR__ . '/social.php';
 
 /* ================================================================== factories */
 
@@ -134,6 +135,10 @@ function factory_meta(array $f, ?array $viewer = null): array
         'thumb_url' => !empty($f['thumb_version']) ? '/api/factories/' . $f['public_id'] . '/thumb?v=' . $f['thumb_version'] : null,
         'products' => json_decode($f['products_json'] ?? '[]', true) ?: [],
         'removed' => $f['removed_at'] !== null,
+        'game_version' => $f['game_version'] ?? '',
+        'tags' => json_decode($f['tags_json'] ?? '[]', true) ?: [],
+        'comment_count' => (int) ($f['comment_count'] ?? 0),
+        'bookmark_count' => (int) ($f['bookmark_count'] ?? 0),
     ];
     if ($isOwner || $isStaff) {
         $out['removed_reason'] = $f['removed_reason'];
@@ -226,6 +231,56 @@ function visibility_in(array $b): ?string
     return null;
 }
 
+/** tag keys from TAGS (i18n.php), at most MAX_TAGS */
+function validate_tags(mixed $tags): array
+{
+    if (!is_array($tags) || count($tags) > MAX_TAGS) {
+        fail(422, t('Bitte höchstens {n} Tags wählen.', ['n' => MAX_TAGS]));
+    }
+    foreach ($tags as $tag) {
+        if (!is_string($tag) || !array_key_exists($tag, TAGS)) {
+            fail(422, 'Unbekannter Tag.');
+        }
+    }
+    return array_values(array_unique($tags));
+}
+
+/** '' or one of the versions in the admin settings; a factory may keep a version that was removed from the list since */
+function validate_game_version(mixed $v, string $current = ''): string
+{
+    if ($v === null || $v === '' || $v === $current) {
+        return (string) ($v ?? '');
+    }
+    if (!is_string($v) || !in_array($v, setting_list('game_versions'), true)) {
+        fail(422, 'Unbekannte Spielversion.');
+    }
+    return $v;
+}
+
+function sync_factory_tags(int $factoryId, array $tags): void
+{
+    q('DELETE FROM factory_tags WHERE factory_id = ?', [$factoryId]);
+    foreach ($tags as $tag) {
+        q('INSERT INTO factory_tags (factory_id, tag) VALUES (?, ?)', [$factoryId, $tag]);
+    }
+}
+
+/** "based on": only public factories of other users can be named as the original */
+function validate_based_on(mixed $pid, array $u): ?int
+{
+    if ($pid === null || $pid === '') {
+        return null;
+    }
+    if (!is_string($pid) || !preg_match('/^[A-Za-z0-9]{10}$/', $pid)) {
+        fail(422, 'Ungültige Angabe zum Original.');
+    }
+    $src = row('SELECT f.id, f.user_id, f.visibility, f.removed_at, u.banned_at FROM factories f JOIN users u ON u.id = f.user_id WHERE f.public_id = ?', [$pid]);
+    if ($src === null || $src['visibility'] !== 'public' || $src['removed_at'] !== null || $src['banned_at'] !== null || (int) $src['user_id'] === (int) $u['id']) {
+        return null;   // not public (any more) or own: no attribution, but the save still works
+    }
+    return (int) $src['id'];
+}
+
 function require_publish_allowed(array $u): void
 {
     if ($u['email_verified_at'] === null) {
@@ -312,8 +367,10 @@ function h_admin_settings(): never
 {
     require_perm('settings.manage');
     $out = [];
-    foreach (SETTINGS as $key => [$default, $min, $max]) {
-        $out[$key] = ['value' => setting($key), 'default' => $default, 'min' => $min, 'max' => $max];
+    foreach (SETTINGS as $key => [$type, $default, $min, $max]) {
+        $out[$key] = $type === 'int'
+            ? ['type' => 'int', 'value' => setting($key), 'default' => $default, 'min' => $min, 'max' => $max]
+            : ['type' => 'list', 'value' => setting($key), 'default' => $default, 'max_items' => $min, 'max_length' => $max];
     }
     json_out(['settings' => $out]);
 }
@@ -323,13 +380,21 @@ function h_admin_settings_update(): never
     $admin = require_perm('settings.manage');
     $b = body();
     $changes = [];
-    foreach (SETTINGS as $key => [, $min, $max]) {
+    foreach (SETTINGS as $key => [$type, , $min, $max]) {
         if (!array_key_exists($key, $b)) {
             continue;
         }
         $v = $b[$key];
-        if (!is_int($v) || $v < $min || $v > $max) {
-            fail(422, t('Ungültiger Wert für {key} (erlaubt: {min}–{max}).', ['key' => $key, 'min' => $min, 'max' => $max]));
+        if ($type === 'int') {
+            if (!is_int($v) || $v < $min || $v > $max) {
+                fail(422, t('Ungültiger Wert für {key} (erlaubt: {min}–{max}).', ['key' => $key, 'min' => $min, 'max' => $max]));
+            }
+        } else {
+            $items = is_string($v) ? array_values(array_unique(array_filter(array_map('trim', explode(',', $v)), fn ($x) => $x !== ''))) : null;
+            if ($items === null || count($items) > $min || array_filter($items, fn ($x) => mb_strlen($x) > $max || !preg_match('/^[\p{L}\p{N} ._\-+]+$/u', $x))) {
+                fail(422, t('Ungültige Liste für {key} (höchstens {n} Einträge, je bis {len} Zeichen, ohne Sonderzeichen).', ['key' => $key, 'n' => $min, 'len' => $max]));
+            }
+            $v = implode(', ', $items);
         }
         if ($v !== setting($key)) {
             $changes[] = $key . ' = ' . $v;
@@ -356,6 +421,9 @@ function h_me(): never
         'registration_open' => (bool) config()['registration_open'],
         'collab_url' => collab_enabled() ? config()['collab_url'] : null,
         'collab_max_clients' => setting('collab_max_clients'),
+        'tags' => tag_labels(),
+        'game_versions' => setting_list('game_versions'),
+        'feed_unread' => $u ? feed_unread($u) : 0,
     ]);
 }
 
@@ -619,7 +687,7 @@ function h_account_delete(): never
 
 const LIST_COLUMNS = 'f.id, f.public_id, f.user_id, f.title, f.description, f.map, f.map_custom, f.mods_json, f.data_size, f.page_count, f.node_count,
     f.building_count, f.visibility, f.rating_count, f.rating_sum, f.views, f.copies, f.created_at, f.updated_at, f.shared_at, f.removed_at, f.removed_reason,
-    f.thumb_version, f.products_json, u.username';
+    f.thumb_version, f.products_json, f.game_version, f.tags_json, f.comment_count, f.bookmark_count, f.based_on_id, u.username';
 
 function h_my_factories(): never
 {
@@ -646,6 +714,9 @@ function h_factory_create(): never
     if ($visibility !== 'private') {
         require_publish_allowed($u);
     }
+    $gameVersion = validate_game_version($b['game_version'] ?? '');
+    $tags = validate_tags($b['tags'] ?? []);
+    $basedOn = validate_based_on($b['based_on'] ?? null, $u);
     $public = $visibility === 'public';
     $now = time();
     do {
@@ -660,6 +731,8 @@ function h_factory_create(): never
     ]);
     $id = (int) db()->lastInsertId();
     sync_factory_mods($id, $mods);
+    q('UPDATE factories SET game_version = ?, tags_json = ?, based_on_id = ? WHERE id = ?', [$gameVersion, json_encode($tags), $basedOn, $id]);
+    sync_factory_tags($id, $tags);
     if (array_key_exists('products', $b)) {
         $products = validate_products($b['products']);
         q('UPDATE factories SET products_json = ? WHERE id = ?', [json_encode($products, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $id]);
@@ -688,7 +761,21 @@ function h_factory_get(string $pid): never
     if ($u !== null) {
         $mine = row('SELECT stars FROM ratings WHERE factory_id = ? AND user_id = ?', [$f['id'], $u['id']]);
         $meta['my_rating'] = $mine ? (int) $mine['stars'] : null;
+        $meta['bookmarked'] = row('SELECT 1 FROM bookmarks WHERE user_id = ? AND factory_id = ?', [$u['id'], $f['id']]) !== null;
+        $meta['author_followed'] = row('SELECT 1 FROM follows WHERE follower_id = ? AND followee_id = ?', [$u['id'], $f['user_id']]) !== null;
     }
+    // "based on": only while the original is public
+    $meta['based_on'] = null;
+    if ($f['based_on_id'] !== null) {
+        $src = row("SELECT f.public_id, f.title, u.username FROM factories f JOIN users u ON u.id = f.user_id
+            WHERE f.id = ? AND f.visibility = 'public' AND f.removed_at IS NULL AND u.banned_at IS NULL", [$f['based_on_id']]);
+        if ($src !== null) {
+            $meta['based_on'] = ['id' => $src['public_id'], 'title' => $src['title'], 'author' => $src['username']];
+        }
+    }
+    $derived = q('SELECT ' . LIST_COLUMNS . " FROM factories f JOIN users u ON u.id = f.user_id
+        WHERE f.based_on_id = ? AND f.visibility = 'public' AND f.removed_at IS NULL AND u.banned_at IS NULL ORDER BY f.shared_at DESC LIMIT 12", [$f['id']])->fetchAll();
+    $meta['derivatives'] = array_map(fn ($d) => factory_meta($d, $u), $derived);
     json_out(['factory' => $meta]);
 }
 
@@ -742,9 +829,21 @@ function h_factory_update(string $pid): never
         $sets[] = 'mods_json = ?';
         $params[] = json_encode($mods, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
+    $tags = null;
+    if (array_key_exists('tags', $b)) {
+        $tags = validate_tags($b['tags']);
+        $sets[] = 'tags_json = ?';
+        $params[] = json_encode($tags);
+    }
+    if (array_key_exists('game_version', $b)) {
+        $sets[] = 'game_version = ?';
+        $params[] = validate_game_version($b['game_version'], (string) $f['game_version']);
+    }
+    $newData = false;
     if (array_key_exists('data', $b)) {
         rate_limit('save:' . $u['id'], 300, 3600);
         [$json, $stats] = validate_factory_data($b['data']);
+        $newData = true;
         array_push($sets, 'data = ?', 'data_size = ?', 'page_count = ?', 'node_count = ?', 'building_count = ?');
         array_push($params, gzencode($json, 6), strlen($json), $stats['page_count'], $stats['node_count'], $stats['building_count']);
     }
@@ -780,9 +879,16 @@ function h_factory_update(string $pid): never
     $params[] = time();
     $params[] = $f['id'];
     db()->beginTransaction();
+    if ($newData) {
+        // the state that gets overwritten goes into the version history (restore: always)
+        snapshot_revision($f, ($b['restore'] ?? false) === true);
+    }
     q('UPDATE factories SET ' . implode(', ', $sets) . ' WHERE id = ?', $params);
     if ($mods !== null) {
         sync_factory_mods((int) $f['id'], $mods);
+    }
+    if ($tags !== null) {
+        sync_factory_tags((int) $f['id'], $tags);
     }
     if ($products !== null) {
         sync_factory_products((int) $f['id'], $products);
@@ -926,6 +1032,16 @@ function h_shared(): never
         $where[] = 'EXISTS (SELECT 1 FROM factory_products fp WHERE fp.factory_id = f.id AND fp.item_class = ?)';
         $params[] = $item;
     }
+    $tag = (string) ($_GET['tag'] ?? '');
+    if ($tag !== '' && array_key_exists($tag, TAGS)) {
+        $where[] = 'EXISTS (SELECT 1 FROM factory_tags ft WHERE ft.factory_id = f.id AND ft.tag = ?)';
+        $params[] = $tag;
+    }
+    $version = (string) ($_GET['version'] ?? '');
+    if ($version !== '' && mb_strlen($version) <= 20) {
+        $where[] = 'f.game_version = ?';
+        $params[] = $version;
+    }
     $user = (string) ($_GET['user'] ?? '');
     if ($user !== '') {
         $where[] = 'u.username = ?';
@@ -935,6 +1051,8 @@ function h_shared(): never
         'popular' => 'f.views + 3 * f.copies DESC, f.shared_at DESC',
         // Bayesian average: few ratings are pulled towards 3 stars
         'rating' => '(f.rating_sum + 9.0) / (f.rating_count + 3) DESC, f.rating_count DESC, f.shared_at DESC',
+        'bookmarks' => 'f.bookmark_count DESC, f.shared_at DESC',
+        'comments' => 'f.comment_count DESC, f.shared_at DESC',
         'updated' => 'f.updated_at DESC',
         'buildings' => 'f.building_count DESC',
         default => 'f.shared_at DESC',
@@ -1072,7 +1190,7 @@ function h_user_profile(string $username): never
     }
     $rows = q('SELECT ' . LIST_COLUMNS . " FROM factories f JOIN users u ON u.id = f.user_id
         WHERE f.user_id = ? AND f.visibility = 'public' AND f.removed_at IS NULL ORDER BY f.shared_at DESC", [$u['id']])->fetchAll();
-    json_out(['user' => user_public($u), 'factories' => array_map(fn ($f) => factory_meta($f, $viewer), $rows)]);
+    json_out(['user' => user_public($u) + follow_info($u, $viewer), 'factories' => array_map(fn ($f) => factory_meta($f, $viewer), $rows)]);
 }
 
 function h_mod_search(): never
@@ -1099,6 +1217,9 @@ function h_admin_overview(): never
             'removed' => $c('SELECT COUNT(*) FROM factories WHERE removed_at IS NOT NULL'),
             'open_reports' => $c('SELECT COUNT(*) FROM reports WHERE resolved_at IS NULL'),
             'ratings' => $c('SELECT COUNT(*) FROM ratings'),
+            'comments' => $c('SELECT COUNT(*) FROM comments WHERE removed_at IS NULL'),
+            'bookmarks' => $c('SELECT COUNT(*) FROM bookmarks'),
+            'follows' => $c('SELECT COUNT(*) FROM follows'),
         ],
         'log' => q('SELECT l.action, l.target, l.detail, l.created_at, u.username AS admin FROM admin_log l
             LEFT JOIN users u ON u.id = l.admin_id ORDER BY l.id DESC LIMIT 50')->fetchAll(),
@@ -1176,18 +1297,21 @@ function h_admin_factory_delete(string $pid): never
 
 function h_admin_reports(): never
 {
-    require_perm('reports.manage');
+    require_perm('reports.manage', 'comments.manage');
     $open = ($_GET['status'] ?? 'open') === 'open';
     $rows = q('SELECT r.id, r.reason, r.created_at, r.resolved_at, f.public_id AS factory_id, f.title AS factory_title,
-            f.removed_at IS NOT NULL AS factory_removed, owner.username AS owner, rep.username AS reporter
+            f.removed_at IS NOT NULL AS factory_removed, owner.username AS owner, rep.username AS reporter,
+            r.comment_id, c.body AS comment_body, c.removed_at IS NOT NULL AS comment_removed, cu.username AS comment_author
         FROM reports r JOIN factories f ON f.id = r.factory_id JOIN users owner ON owner.id = f.user_id
-        LEFT JOIN users rep ON rep.id = r.reporter_id ' . ($open ? 'WHERE r.resolved_at IS NULL' : '') . ' ORDER BY r.id DESC LIMIT 200')->fetchAll();
-    json_out(['reports' => array_map(fn ($r) => ['id' => (int) $r['id'], 'factory_removed' => (bool) $r['factory_removed']] + $r, $rows)]);
+        LEFT JOIN users rep ON rep.id = r.reporter_id
+        LEFT JOIN comments c ON c.id = r.comment_id LEFT JOIN users cu ON cu.id = c.user_id ' . ($open ? 'WHERE r.resolved_at IS NULL' : '') . ' ORDER BY r.id DESC LIMIT 200')->fetchAll();
+    json_out(['reports' => array_map(fn ($r) => ['id' => (int) $r['id'], 'factory_removed' => (bool) $r['factory_removed'],
+        'comment_id' => $r['comment_id'] !== null ? (int) $r['comment_id'] : null, 'comment_removed' => (bool) $r['comment_removed']] + $r, $rows)]);
 }
 
 function h_admin_report_resolve(string $id): never
 {
-    $admin = require_perm('reports.manage');
+    $admin = require_perm('reports.manage', 'comments.manage');
     q('UPDATE reports SET resolved_at = ?, resolved_by = ? WHERE id = ? AND resolved_at IS NULL', [time(), $admin['id'], (int) $id]);
     admin_log($admin, 'report.dismiss', 'Meldung #' . $id);
     json_out(['ok' => true]);
@@ -1379,6 +1503,23 @@ function dispatch(): never
         ['POST', '/account/email', 'h_account_email'],
         ['POST', '/account/password', 'h_account_password'],
         ['POST', '/account/delete', 'h_account_delete'],
+        ['GET', '/account/export', 'h_account_export'],
+        ['GET', '/account/bookmarks', 'h_my_bookmarks'],
+        ['GET', '/account/following', 'h_my_following'],
+        ['GET', '/feed', 'h_feed'],
+        ['GET', '/factories/([A-Za-z0-9]{10})/revisions', 'h_revisions'],
+        ['GET', '/factories/([A-Za-z0-9]{10})/revisions/(\d+)/data', 'h_revision_data'],
+        ['GET', '/factories/([A-Za-z0-9]{10})/comments', 'h_comments'],
+        ['POST', '/factories/([A-Za-z0-9]{10})/comments', 'h_comment_create'],
+        ['PUT', '/comments/(\d+)', 'h_comment_update'],
+        ['DELETE', '/comments/(\d+)', 'h_comment_delete'],
+        ['POST', '/comments/(\d+)/report', 'h_comment_report'],
+        ['PUT', '/factories/([A-Za-z0-9]{10})/bookmark', 'h_bookmark_set'],
+        ['DELETE', '/factories/([A-Za-z0-9]{10})/bookmark', 'h_bookmark_delete'],
+        ['PUT', '/users/([A-Za-z0-9_\-]{3,24})/follow', 'h_follow'],
+        ['DELETE', '/users/([A-Za-z0-9_\-]{3,24})/follow', 'h_unfollow'],
+        ['GET', '/admin/sessions', 'h_admin_sessions'],
+        ['POST', '/admin/sessions/([A-Za-z0-9_\-]{4,64})/close', 'h_admin_session_close'],
         ['GET', '/factories/mine', 'h_my_factories'],
         ['POST', '/factories', 'h_factory_create'],
         ['GET', '/factories/([A-Za-z0-9]{10})', 'h_factory_get'],

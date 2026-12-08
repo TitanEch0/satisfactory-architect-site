@@ -27,11 +27,16 @@ export type Permission =
 	| "users.view"
 	| "users.ban"
 	| "roles.manage"
-	| "settings.manage";
+	| "settings.manage"
+	| "comments.manage"
+	| "sessions.manage";
 
 /** editable site settings (admin panel → Einstellungen) */
-export type SettingKey = "collab_max_clients" | "collab_max_rooms" | "collab_max_rooms_per_user";
-export type SiteSettings = Record<SettingKey, { value: number; default: number; min: number; max: number }>;
+export type SettingKey = "collab_max_clients" | "collab_max_rooms" | "collab_max_rooms_per_user" | "revisions_keep" | "game_versions";
+export type SiteSetting =
+	| { type: "int"; value: number; default: number; min: number; max: number }
+	| { type: "list"; value: string; default: string; max_items: number; max_length: number };
+export type SiteSettings = Record<SettingKey, SiteSetting>;
 
 /** private = only you, link = anyone with the link, public = listed in the community and on your profile */
 export type Visibility = "private" | "link" | "public";
@@ -89,6 +94,54 @@ export interface FactoryMeta {
 	products: ProductRef[];
 	removed_reason?: string | null;
 	open_reports?: number;
+	game_version: string;
+	/** tag keys, labels in session.tags */
+	tags: string[];
+	comment_count: number;
+	bookmark_count: number;
+	/** detail view only */
+	bookmarked?: boolean;
+	author_followed?: boolean;
+	based_on?: { id: string; title: string; author: string } | null;
+	derivatives?: FactoryMeta[];
+	/** feed only: shared since the feed was last opened */
+	is_new?: boolean;
+}
+
+export interface Comment {
+	id: number;
+	author: string;
+	is_factory_owner: boolean;
+	body: string;
+	created_at: number;
+	edited_at: number | null;
+	can_edit: boolean;
+	can_delete: boolean;
+}
+
+export interface Revision {
+	id: number;
+	data_size: number;
+	page_count: number;
+	building_count: number;
+	/** when this state was saved */
+	saved_at: number;
+	created_at: number;
+}
+
+export interface FollowInfo {
+	followers: number;
+	following_count: number;
+	followed: boolean;
+}
+
+export interface AdminSession {
+	key: string;
+	owner: string | null;
+	factory: { id: string; title: string } | null;
+	created_at: number | null;
+	connections: number;
+	participants: string[];
 }
 
 export interface FactoryInput {
@@ -102,6 +155,12 @@ export interface FactoryInput {
 	/** JPEG data URL, rendered in the browser */
 	thumbnail?: string;
 	products?: ProductRef[];
+	tags?: string[];
+	game_version?: string;
+	/** public id of the factory this one was copied from (only new factories) */
+	based_on?: string | null;
+	/** restoring an older version: the current state always goes into the history */
+	restore?: boolean;
 }
 
 /** Editable fields of a factory, as used by the forms */
@@ -112,6 +171,8 @@ export interface FactoryFieldValues {
 	map_custom: string;
 	mods: ModRef[];
 	visibility: Visibility;
+	tags: string[];
+	game_version: string;
 }
 
 export function fieldsFromMeta(f: FactoryMeta): FactoryFieldValues {
@@ -122,6 +183,8 @@ export function fieldsFromMeta(f: FactoryMeta): FactoryFieldValues {
 		map_custom: f.map_custom,
 		mods: [...f.mods],
 		visibility: f.visibility,
+		tags: [...(f.tags ?? [])],
+		game_version: f.game_version ?? "",
 	};
 }
 
@@ -133,6 +196,8 @@ export function fieldsToInput(v: FactoryFieldValues): FactoryInput {
 		map_custom: v.map === "custom" ? v.map_custom.trim() : "",
 		mods: v.mods,
 		visibility: v.visibility,
+		tags: v.tags,
+		game_version: v.game_version,
 	};
 }
 
@@ -190,7 +255,7 @@ function qs(params: Record<string, string | number | undefined | null>): string 
 }
 
 export const api = {
-	me: () => request<{ user: User | null; maps: Record<string, string>; registration_open: boolean; lang: string; collab_url: string | null; collab_max_clients?: number }>("GET", "/me"),
+	me: () => request<{ user: User | null; maps: Record<string, string>; registration_open: boolean; lang: string; collab_url: string | null; collab_max_clients?: number; tags?: Record<string, string>; game_versions?: string[]; feed_unread?: number }>("GET", "/me"),
 	register: (username: string, email: string, password: string, accept_privacy: boolean) =>
 		request<{ user: User }>("POST", "/auth/register", { username, email, password, accept_privacy }),
 	login: (login: string, password: string) => request<{ user: User }>("POST", "/auth/login", { login, password }),
@@ -216,11 +281,27 @@ export const api = {
 	unrateFactory: (id: string) => request<RatingSummary>("DELETE", `/factories/${id}/rating`),
 	factoryRatings: (id: string) => request<{ ratings: { user_id: number; username: string; stars: number; updated_at: number }[] }>("GET", `/factories/${id}/ratings`),
 
-	shared: (params: { q?: string; map?: string; mod?: string; item?: string; sort?: string; page?: number; user?: string }) =>
+	shared: (params: { q?: string; map?: string; mod?: string; item?: string; tag?: string; version?: string; sort?: string; page?: number; user?: string }) =>
 		request<Paged<FactoryMeta>>("GET", `/shared${qs(params)}`),
 	sharedMods: () => request<{ mods: (ModRef & { count: number })[] }>("GET", "/shared/mods"),
 	sharedItems: () => request<{ items: (ProductRef & { count: number })[] }>("GET", "/shared/items"),
-	userProfile: (username: string) => request<{ user: User; factories: FactoryMeta[] }>("GET", `/users/${encodeURIComponent(username)}`),
+	userProfile: (username: string) => request<{ user: User & FollowInfo; factories: FactoryMeta[] }>("GET", `/users/${encodeURIComponent(username)}`),
+	follow: (username: string) => request<FollowInfo>("PUT", `/users/${encodeURIComponent(username)}/follow`, {}),
+	unfollow: (username: string) => request<FollowInfo>("DELETE", `/users/${encodeURIComponent(username)}/follow`),
+	myFollowing: () => request<{ users: { username: string; since: number; public_factories: number }[] }>("GET", "/account/following"),
+	feed: (page = 1) => request<Paged<FactoryMeta> & { following: number }>("GET", `/feed${qs({ page })}`),
+	bookmark: (id: string) => request<{ bookmarked: boolean }>("PUT", `/factories/${id}/bookmark`, {}),
+	unbookmark: (id: string) => request<{ bookmarked: boolean }>("DELETE", `/factories/${id}/bookmark`),
+	myBookmarks: () => request<{ factories: FactoryMeta[] }>("GET", "/account/bookmarks"),
+	comments: (id: string) => request<{ comments: Comment[] }>("GET", `/factories/${id}/comments`),
+	addComment: (id: string, body: string) => request<{ comment: Comment }>("POST", `/factories/${id}/comments`, { body }),
+	editComment: (commentId: number, body: string) => request<{ comment: Comment }>("PUT", `/comments/${commentId}`, { body }),
+	deleteComment: (commentId: number) => request<{ ok: true }>("DELETE", `/comments/${commentId}`),
+	reportComment: (commentId: number, reason: string) => request<{ ok: true }>("POST", `/comments/${commentId}/report`, { reason }),
+	revisions: (id: string) => request<{ revisions: Revision[]; keep: number }>("GET", `/factories/${id}/revisions`),
+	revisionData: (id: string, revisionId: number) => request<any>("GET", `/factories/${id}/revisions/${revisionId}/data`),
+	/** ZIP download (plain link, the browser saves it) */
+	exportUrl: "/api/account/export",
 	collabToken: () => request<{ token: string; url: string; expires_at: number }>("GET", "/collab/token"),
 	searchMods: (q: string, offset = 0) => request<{ count: number; mods: ModSearchResult[] }>("GET", `/mods/search${qs({ q, offset })}`),
 
@@ -242,7 +323,9 @@ export const api = {
 		updateRole: (id: number, name: string, permissions: Permission[]) => request<{ role: Role }>("PUT", `/admin/roles/${id}`, { name, permissions }),
 		deleteRole: (id: number) => request<{ ok: true }>("DELETE", `/admin/roles/${id}`),
 		settings: () => request<{ settings: SiteSettings }>("GET", "/admin/settings"),
-		updateSettings: (values: Partial<Record<SettingKey, number>>) => request<{ settings: SiteSettings }>("PUT", "/admin/settings", values),
+		updateSettings: (values: Partial<Record<SettingKey, number | string>>) => request<{ settings: SiteSettings }>("PUT", "/admin/settings", values),
+		sessions: () => request<{ rooms: AdminSession[]; limits: { max_clients: number; max_rooms: number } }>("GET", "/admin/sessions"),
+		closeSession: (key: string) => request<{ ok: true }>("POST", `/admin/sessions/${key}/close`, {}),
 	},
 };
 
@@ -256,6 +339,11 @@ export interface AdminReport {
 	factory_removed: boolean;
 	owner: string;
 	reporter: string | null;
+	/** reports about a comment */
+	comment_id: number | null;
+	comment_body: string | null;
+	comment_author: string | null;
+	comment_removed: boolean;
 }
 
 export interface RatingSummary {

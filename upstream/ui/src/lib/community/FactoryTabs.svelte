@@ -7,7 +7,7 @@
 	import { editorUi } from "./editorUi.svelte";
 	import { i18n, t } from "./i18n.svelte";
 	import { linkedFactory, session } from "./session.svelte";
-	import { contentHash, editorTabs, type EditorTab } from "./tabs.svelte";
+	import { contentHash, editorTabs, MAX_TABS, type EditorTab } from "./tabs.svelte";
 
 	interface Props {
 		app: AppState;
@@ -15,7 +15,6 @@
 	}
 	const { app, eventStream }: Props = $props();
 
-	const MAX_TABS = 12;
 
 	editorTabs.init(app);
 

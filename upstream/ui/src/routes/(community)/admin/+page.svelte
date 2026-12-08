@@ -1,22 +1,23 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
-	import { api, formatDate, type AdminReport, type AdminUser, type FactoryMeta, type Permission, type Role, type SettingKey, type SiteSettings } from "$lib/community/api";
+	import { api, formatDate, type AdminReport, type AdminUser, type FactoryMeta, type Permission, type Role, type SettingKey, type SiteSettings, type AdminSession } from "$lib/community/api";
 	import { session } from "$lib/community/session.svelte";
 	import { onMount } from "svelte";
 	import { t, tn } from "$lib/community/i18n.svelte";
 
-	type Tab = "overview" | "factories" | "reports" | "users" | "roles" | "settings";
+	type Tab = "overview" | "factories" | "reports" | "users" | "sessions" | "roles" | "settings";
 
 	// each tab needs one of these permissions
 	const tabPerms: Record<Tab, Permission[]> = {
 		overview: ["log.view"],
 		factories: ["factories.remove", "factories.delete", "factories.view_private"],
-		reports: ["reports.manage"],
+		reports: ["reports.manage", "comments.manage"],
 		users: ["users.view", "users.ban", "roles.manage"],
+		sessions: ["sessions.manage"],
 		roles: ["roles.manage"],
 		settings: ["settings.manage"],
 	};
-	const tabLabels = $derived<Record<Tab, string>>({ overview: t("Übersicht"), factories: t("Factories"), reports: t("Meldungen"), users: t("Nutzer"), roles: t("Rollen & Rechte"), settings: t("Einstellungen") });
+	const tabLabels = $derived<Record<Tab, string>>({ overview: t("Übersicht"), factories: t("Factories"), reports: t("Meldungen"), users: t("Nutzer"), sessions: t("Sitzungen"), roles: t("Rollen & Rechte"), settings: t("Einstellungen") });
 	const allowedTabs = $derived((Object.keys(tabPerms) as Tab[]).filter((t) => tabPerms[t].some((p) => session.can(p))));
 	let tab: Tab = $state("overview");
 	let error = $state("");
@@ -44,12 +45,50 @@
 	let roleDraft: { id: number | null; name: string; permissions: Permission[] } | null = $state(null);
 
 	let settings: SiteSettings | null = $state(null);
-	let settingsDraft: Record<SettingKey, number> = $state({ collab_max_clients: 4, collab_max_rooms: 20, collab_max_rooms_per_user: 3 });
-	const settingFields = $derived<{ key: SettingKey; label: string; hint: string }[]>([
-		{ key: "collab_max_clients", label: t("Personen pro gemeinsamer Sitzung"), hint: t("So viele Personen können gleichzeitig in einem Raum sein. Wer darüber hinaus beitreten will, bekommt eine Meldung.") },
-		{ key: "collab_max_rooms", label: t("Gemeinsame Sitzungen gleichzeitig (gesamt)"), hint: t("Höchstzahl aktiver Räume auf dem Server.") },
-		{ key: "collab_max_rooms_per_user", label: t("Gemeinsame Sitzungen pro Nutzer"), hint: t("So viele Räume kann eine Person gleichzeitig starten.") },
+	let settingsDraft: Partial<Record<SettingKey, number | string>> = $state({});
+	const settingGroups = $derived<{ title: string; note: string; fields: { key: SettingKey; label: string; hint: string }[] }[]>([
+		{
+			title: t("Gemeinsame Sitzungen"),
+			note: t("Änderungen gelten innerhalb einer Minute für neue Beitritte; wer schon verbunden ist, bleibt verbunden."),
+			fields: [
+				{ key: "collab_max_clients", label: t("Personen pro gemeinsamer Sitzung"), hint: t("So viele Personen können gleichzeitig in einem Raum sein. Wer darüber hinaus beitreten will, bekommt eine Meldung.") },
+				{ key: "collab_max_rooms", label: t("Gemeinsame Sitzungen gleichzeitig (gesamt)"), hint: t("Höchstzahl aktiver Räume auf dem Server.") },
+				{ key: "collab_max_rooms_per_user", label: t("Gemeinsame Sitzungen pro Nutzer"), hint: t("So viele Räume kann eine Person gleichzeitig starten.") },
+			],
+		},
+		{
+			title: t("Factories"),
+			note: "",
+			fields: [
+				{ key: "game_versions", label: t("Spielversionen zur Auswahl"), hint: t("Kommagetrennt, neueste zuerst – die erste ist beim Speichern vorausgewählt. Factories behalten ihre Version, auch wenn sie hier entfernt wird.") },
+				{ key: "revisions_keep", label: t("Gespeicherte Versionen pro Factory"), hint: t("So viele ältere Stände bleiben je Factory erhalten (höchstens einer alle 10 Minuten).") },
+			],
+		},
 	]);
+
+	let sessions: AdminSession[] | null = $state(null);
+	let sessionLimits = $state({ max_clients: 0, max_rooms: 0 });
+
+	const loadSessions = () => guarded(async () => {
+		const res = await api.admin.sessions();
+		sessions = res.rooms;
+		sessionLimits = res.limits;
+	});
+
+	const closeSession = (r: AdminSession) => guarded(async () => {
+		if (!confirm(t("Sitzung von {owner} beenden? Alle {n} Verbindungen werden getrennt, der Raum kann nicht mehr betreten werden.", { owner: r.owner ?? "?", n: r.connections }))) return;
+		await api.admin.closeSession(r.key);
+		notice = t("Sitzung beendet.");
+		const res = await api.admin.sessions();
+		sessions = res.rooms;
+	});
+
+	const removeComment = (r: AdminReport) => guarded(async () => {
+		if (!r.comment_id || !confirm(t("Kommentar von {name} entfernen?", { name: r.comment_author ?? "?" }))) return;
+		await api.deleteComment(r.comment_id);
+		notice = t("Kommentar entfernt.");
+		reports = (await api.admin.reports(rStatus)).reports;
+	});
 
 	onMount(async () => {
 		await session.load();
@@ -100,7 +139,7 @@
 
 	function takeSettings(s: SiteSettings) {
 		settings = s;
-		settingsDraft = { collab_max_clients: s.collab_max_clients.value, collab_max_rooms: s.collab_max_rooms.value, collab_max_rooms_per_user: s.collab_max_rooms_per_user.value };
+		settingsDraft = Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.value]));
 	}
 
 	const loadSettings = () => guarded(async () => {
@@ -108,7 +147,8 @@
 	});
 
 	const saveSettings = () => guarded(async () => {
-		takeSettings((await api.admin.updateSettings({ ...settingsDraft })).settings);
+		const values = Object.fromEntries(Object.entries(settingsDraft).map(([k, v]) => [k, settings?.[k as SettingKey]?.type === "int" ? Number(v) : String(v)]));
+		takeSettings((await api.admin.updateSettings(values)).settings);
 		notice = t("Einstellungen gespeichert. Der Server für gemeinsame Sitzungen übernimmt sie innerhalb einer Minute.");
 		await session.load(true);
 	});
@@ -171,6 +211,7 @@
 		if (next === "users") loadUsers();
 		if (next === "roles") loadRoles();
 		if (next === "settings") loadSettings();
+		if (next === "sessions") loadSessions();
 	}
 
 	function reload() {
@@ -231,6 +272,8 @@
 		"role.delete": t("Rolle gelöscht"),
 		"rating.delete": t("Bewertung gelöscht"),
 		"settings.update": t("Einstellungen geändert"),
+		"comment.remove": t("Kommentar entfernt"),
+		"session.close": t("Sitzung beendet"),
 	});
 </script>
 
@@ -268,6 +311,9 @@
 			<div class="c-card stat"><b>{stats.public ?? "–"}</b><span>{t("öffentlich")}</span></div>
 			<div class="c-card stat"><b>{stats.link ?? "–"}</b><span>{t("per Link geteilt")}</span></div>
 			<div class="c-card stat"><b>{stats.ratings ?? "–"}</b><span>{t("Bewertungen")}</span></div>
+			<div class="c-card stat"><b>{stats.comments ?? "–"}</b><span>{t("Kommentare")}</span></div>
+			<div class="c-card stat"><b>{stats.bookmarks ?? "–"}</b><span>{t("Gemerkt")}</span></div>
+			<div class="c-card stat"><b>{stats.follows ?? "–"}</b><span>{t("Folgen")}</span></div>
 			<div class="c-card stat"><b>{stats.removed ?? "–"}</b><span>{t("entfernt")}</span></div>
 			<button class="c-card stat" disabled={!session.can("reports.manage")} onclick={() => open("reports")}><b class:warn={stats.open_reports > 0}>{stats.open_reports ?? "–"}</b><span>{t("offene Meldungen")}</span></button>
 			<div class="c-card stat"><b>{stats.users_banned ?? "–"}</b><span>{t("gesperrte Nutzer")}</span></div>
@@ -373,13 +419,23 @@
 					{#each reports as r (r.id)}
 						<tr>
 							<td>{r.id}</td>
-							<td><a href={`/f/${r.factory_id}`} target="_blank">{r.factory_title}</a><div class="c-hint">{t("von {author}", { author: r.owner })}{r.factory_removed ? " · " + t("entfernt") : ""}</div></td>
+							<td>
+								<a href={`/f/${r.factory_id}`} target="_blank">{r.factory_title}</a><div class="c-hint">{t("von {author}", { author: r.owner })}{r.factory_removed ? " · " + t("entfernt") : ""}</div>
+								{#if r.comment_id}
+									<div class="reported-comment">
+										<span class="c-chip">💬 {t("Kommentar von {name}", { name: r.comment_author ?? "?" })}{r.comment_removed ? " · " + t("entfernt") : ""}</span>
+										<div class="c-pre">{r.comment_body}</div>
+									</div>
+								{/if}
+							</td>
 							<td class="c-pre">{r.reason}</td>
 							<td>{r.reporter ?? "–"}</td>
 							<td>{formatDate(r.created_at, true)}</td>
 							<td class="row-actions">
 								{#if !r.resolved_at}
-									{#if !r.factory_removed && session.can("factories.remove")}
+									{#if r.comment_id && !r.comment_removed && session.can("comments.manage")}
+										<button class="c-btn small danger" disabled={busy} onclick={() => removeComment(r)}>{t("Kommentar entfernen")}</button>
+									{:else if !r.comment_id && !r.factory_removed && session.can("factories.remove")}
 										<button class="c-btn small danger" disabled={busy} onclick={() => removeFactory(r.factory_id, r.factory_title)}>{t("Factory entfernen")}</button>
 									{/if}
 									<button class="c-btn small" disabled={busy} onclick={() => dismissReport(r)}>{t("Verwerfen")}</button>
@@ -476,18 +532,54 @@
 	{/if}
 
 	{#if tab === "settings" && settings}
-		<form class="c-card settings" onsubmit={(e) => { e.preventDefault(); saveSettings(); }}>
-			<h2>{t("Gemeinsame Sitzungen")}</h2>
-			{#each settingFields as f (f.key)}
-				<label class="c-field">
-					<span>{f.label}</span>
-					<input type="number" required min={settings[f.key].min} max={settings[f.key].max} step="1" bind:value={settingsDraft[f.key]} />
-					<span class="c-hint">{f.hint} {t("Erlaubt: {min}–{max}, Standard: {def}.", { min: settings[f.key].min, max: settings[f.key].max, def: settings[f.key].default })}</span>
-				</label>
+		{@const all = settings}
+		<form class="settings" onsubmit={(e) => { e.preventDefault(); saveSettings(); }}>
+			{#each settingGroups as g (g.title)}
+				<div class="c-card">
+					<h2>{g.title}</h2>
+					{#each g.fields as f (f.key)}
+						{@const def = all[f.key]}
+						<label class="c-field">
+							<span>{f.label}</span>
+							{#if def.type === "int"}
+								<input type="number" required min={def.min} max={def.max} step="1" bind:value={settingsDraft[f.key]} />
+								<span class="c-hint">{f.hint} {t("Erlaubt: {min}–{max}, Standard: {def}.", { min: def.min, max: def.max, def: def.default })}</span>
+							{:else}
+								<input type="text" bind:value={settingsDraft[f.key]} placeholder={def.default} />
+								<span class="c-hint">{f.hint} {t("Standard: {def}.", { def: def.default })}</span>
+							{/if}
+						</label>
+					{/each}
+					{#if g.note}<p class="c-hint">{g.note}</p>{/if}
+				</div>
 			{/each}
-			<p class="c-hint">{t("Änderungen gelten innerhalb einer Minute für neue Beitritte; wer schon verbunden ist, bleibt verbunden.")}</p>
 			<button class="c-btn primary" disabled={busy}>{t("Speichern")}</button>
 		</form>
+	{/if}
+
+	{#if tab === "sessions"}
+		<p class="c-muted" style="margin-bottom: 12px;">
+			{t("Aktive gemeinsame Sitzungen auf dem Server ({n} von höchstens {max}). Raum-IDs werden nicht angezeigt – sie sind die Einladung.", { n: sessions?.length ?? 0, max: sessionLimits.max_rooms })}
+			<button class="c-btn link small" disabled={busy} onclick={loadSessions}>{t("Aktualisieren")}</button>
+		</p>
+		<div class="table-wrap">
+			<table>
+				<thead><tr><th>{t("Erstellt von")}</th><th>{t("Gekoppelte Factory")}</th><th>{t("Teilnehmer")}</th><th>{t("Seit")}</th><th></th></tr></thead>
+				<tbody>
+					{#each sessions ?? [] as r (r.key)}
+						<tr>
+							<td>{r.owner ?? "–"}</td>
+							<td>{#if r.factory}<a href={`/f/${r.factory.id}`} target="_blank">{r.factory.title}</a>{:else}–{/if}</td>
+							<td>{r.connections}/{sessionLimits.max_clients}<div class="c-hint">{r.participants.join(", ") || "–"}</div></td>
+							<td>{formatDate(r.created_at, true)}</td>
+							<td class="row-actions"><button class="c-btn small danger" disabled={busy} onclick={() => closeSession(r)}>{t("Beenden")}</button></td>
+						</tr>
+					{:else}
+						<tr><td colspan="5" class="c-muted">{sessions === null ? t("Lade…") : t("Gerade keine aktiven Sitzungen.")}</td></tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 	{/if}
 
 	{#if roleDraft}
@@ -520,10 +612,23 @@
 
 <style lang="scss">
 	.settings {
-		max-width: 560px;
+		max-width: 620px;
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		align-items: flex-start;
+		.c-card {
+			width: 100%;
+		}
 		h2 {
 			margin: 0 0 14px;
 		}
+	}
+	.reported-comment {
+		margin-top: 6px;
+		padding: 6px 8px;
+		border-left: 3px solid var(--background-300);
+		max-width: 420px;
 	}
 
 	.role-line {

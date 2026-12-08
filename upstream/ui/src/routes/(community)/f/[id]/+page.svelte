@@ -7,6 +7,10 @@
 	import FactoryFields from "$lib/community/FactoryFields.svelte";
 	import { linkedFactory, session } from "$lib/community/session.svelte";
 	import { saveFileToDisk } from "$lib/utilties";
+	import CommentSection from "$lib/community/CommentSection.svelte";
+	import RevisionList from "$lib/community/RevisionList.svelte";
+	import FollowButton from "$lib/community/FollowButton.svelte";
+	import FactoryCard from "$lib/community/FactoryCard.svelte";
 
 	const id = $derived(page.params.id ?? "");
 
@@ -22,6 +26,27 @@
 	let reportReason = $state("");
 	let ratingBusy = $state(false);
 	let ratings: { user_id: number; username: string; stars: number; updated_at: number }[] | null = $state(null);
+	let showRevisions = $state(false);
+	let bookmarkBusy = $state(false);
+
+	const canBookmark = $derived.by(() => {
+		const f = factory as FactoryMeta | null;
+		return !!f && !!session.user && !f.is_owner && f.visibility !== "private" && !f.removed;
+	});
+
+	async function toggleBookmark() {
+		if (!factory) return;
+		bookmarkBusy = true;
+		error = "";
+		try {
+			const res = factory.bookmarked ? await api.unbookmark(factory.id) : await api.bookmark(factory.id);
+			factory = { ...factory, bookmarked: res.bookmarked, bookmark_count: factory.bookmark_count + (res.bookmarked ? 1 : -1) };
+		} catch (e: any) {
+			error = e.message;
+		} finally {
+			bookmarkBusy = false;
+		}
+	}
 
 	const canRate = $derived.by(() => {
 		const f = factory as FactoryMeta | null;
@@ -247,12 +272,19 @@
 				{/if}
 				<h1>{factory.title}</h1>
 				<div class="byline">
-					{#if factory.author}{t("von")} <a href={`/u/${encodeURIComponent(factory.author)}`}>{factory.author}</a> · {/if}
+					{#if factory.author}{t("von")} <a href={`/u/${encodeURIComponent(factory.author)}`}>{factory.author}</a>
+						{#if !factory.is_owner && session.user}<FollowButton username={factory.author} small bind:followed={() => factory?.author_followed ?? false, (v) => factory && (factory = { ...factory, author_followed: v })} />{/if}
+						· {/if}
 					{factory.shared_at ? t("geteilt am {date}", { date: formatDate(factory.shared_at) }) : t("erstellt am {date}", { date: formatDate(factory.created_at) })}
 					{#if factory.updated_at > (factory.shared_at ?? factory.created_at) + 60}
 						· {t("aktualisiert {date}", { date: formatDate(factory.updated_at) })}
 					{/if}
 				</div>
+				{#if factory.based_on}
+					<p class="based-on">
+						↳ {t("Basiert auf")} <a href={`/f/${factory.based_on.id}`}>„{factory.based_on.title}“</a> {t("von {author}", { author: factory.based_on.author })}
+					</p>
+				{/if}
 
 				<div class="buttons">
 					<a class="c-btn primary" href={`/?open=${factory.id}`} data-sveltekit-reload>{t("Im Editor öffnen")}</a>
@@ -260,6 +292,11 @@
 					<button class="c-btn" onclick={download}>{t("JSON herunterladen")}</button>
 					{#if factory.visibility !== "private" && !factory.removed}
 						<button class="c-btn" onclick={copyLink}>{copied ? t("Kopiert ✓") : t("Link kopieren")}</button>
+					{/if}
+					{#if canBookmark}
+						<button class="c-btn" class:primary={!factory.bookmarked} disabled={bookmarkBusy} onclick={toggleBookmark} title={t("Gemerkte Factories findest du unter „Meine Factories“ → „Gemerkt“")}>
+							{factory.bookmarked ? t("🔖 Gemerkt ✓") : t("🔖 Merken")}
+						</button>
 					{/if}
 				</div>
 
@@ -287,6 +324,24 @@
 				{:else}
 					<p class="c-muted">{t("Keine Beschreibung.")}</p>
 				{/if}
+
+				{#if factory.derivatives && factory.derivatives.length > 0}
+					<section class="derivatives">
+						<h2>{t("Weiterentwicklungen")} <span class="c-muted">({factory.derivatives.length})</span></h2>
+						<p class="c-hint">{t("Öffentliche Factories, die auf dieser aufbauen.")}</p>
+						<div class="c-grid">
+							{#each factory.derivatives as d (d.id)}
+								<FactoryCard factory={d} />
+							{/each}
+						</div>
+					</section>
+				{/if}
+
+				{#if factory.visibility === "public" && !factory.removed}
+					{#key factory.id}
+						<CommentSection factoryId={factory.id} onCount={(n) => factory && factory.comment_count !== n && (factory = { ...factory, comment_count: n })} />
+					{/key}
+				{/if}
 			</section>
 
 			<aside class="side">
@@ -295,6 +350,16 @@
 					<dl>
 						<dt>{t("Karte / Startgebiet")}</dt>
 						<dd>{factory.map_label ?? t("keine Angabe")}</dd>
+						<dt>{t("Spielversion")}</dt>
+						<dd>{factory.game_version || t("keine Angabe")}</dd>
+						{#if factory.tags.length > 0}
+							<dt>{t("Tags")}</dt>
+							<dd class="tag-list">
+								{#each factory.tags as tag (tag)}
+									<a class="c-chip" href={`/factories?tag=${encodeURIComponent(tag)}`}>#{session.tags[tag] ?? tag}</a>
+								{/each}
+							</dd>
+						{/if}
 						<dt>{t("Status")}</dt>
 						<dd>{factory.removed ? t("entfernt") : factory.visibility === "public" ? "🌍 " + t("öffentlich") : factory.visibility === "link" ? "🔗 " + t("per Link geteilt") : "🔒 " + t("privat")}</dd>
 						<dt>{t("Umfang")}</dt>
@@ -302,6 +367,8 @@
 						{#if factory.visibility !== "private"}
 							<dt>{t("Aufrufe / Kopien")}</dt>
 							<dd>{factory.views} / {factory.copies}</dd>
+							<dt>{t("Gemerkt")}</dt>
+							<dd>{tn(factory.bookmark_count, "1-mal", "{n}-mal")}</dd>
 						{/if}
 					</dl>
 				</div>
@@ -345,8 +412,12 @@
 						<h2>{t("Deine Factory")}</h2>
 						<div class="c-row">
 							<button class="c-btn" onclick={startEdit}>{t("Details bearbeiten")}</button>
+							<button class="c-btn" onclick={() => (showRevisions = !showRevisions)}>{showRevisions ? t("Versionen ausblenden") : t("Versionen")}</button>
 							<button class="c-btn danger" onclick={remove}>{t("Löschen")}</button>
 						</div>
+						{#if showRevisions}
+							<RevisionList factoryId={factory.id} title={factory.title} onRestored={(f) => factory && (factory = { ...factory, ...f })} />
+						{/if}
 					</div>
 				{:else if session.user && factory.visibility !== "private" && !factory.removed}
 					<div class="report">
@@ -532,5 +603,27 @@
 	}
 	.report {
 		text-align: right;
+	}
+	.based-on {
+		margin: -8px 0 14px;
+		color: var(--background-600);
+	}
+	.derivatives {
+		margin-top: 24px;
+		h2 {
+			margin-bottom: 4px;
+		}
+		.c-grid {
+			margin-top: 10px;
+		}
+	}
+	.tag-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		a {
+			text-decoration: none;
+			color: var(--text);
+		}
 	}
 </style>

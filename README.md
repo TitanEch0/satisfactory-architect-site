@@ -62,6 +62,29 @@ Site side:
   `/api/me` returns `collab_max_clients` for the hint in the connection dialog.
 - The connection dialog has no server settings: the editor always uses `wss://collab.example.com` (`features.ts`).
 
+- The connection dialog shows the participants (`n/max`); the room's creator can remove someone (they cannot rejoin). Joining opens the
+  room in a new editor tab unless the current tab is empty and unlinked, so a factory in the current tab is never overwritten or autosaved
+  with the room's state. The creator's room is linked to the factory of their tab (saving writes the shared state there); others can save
+  their own copy ("Basiert auf" the room's factory). This talks to the collab server's HTTP API (`collab.svelte.ts` → `roomApi`).
+- Admin panel → **Sitzungen** (permission `sessions.manage`): active rooms with creator, linked factory and participants (no room ids),
+  "Beenden" closes a room for good. PHP calls the collab server's `/internal/rooms` (`social.php` → `collab_internal()`, header
+  `X-Internal-Auth` = HMAC("internal-api", collab_secret); optional `collab_internal_url` in config, default `http://127.0.0.1:38471`).
+
+## Community extras (schema v6, `backend/app/social.php`)
+
+- **Version history**: every data save keeps the overwritten state in `factory_revisions` (at most one per 10 min, always on restore,
+  the last `revisions_keep` = 20 by default). Owners list, download and restore them ("Versionen" on the factory page and in
+  "Meine Factories"); a restore saves the old data through the normal update with `restore: true`, so preview/products are recomputed.
+- **Game version + tags**: `game_version` (admin setting `game_versions`, comma list, newest first) and up to 5 tags from `TAGS`
+  (`i18n.php`, DE/EN); filters `?tag=` / `?version=` in `/api/shared` and the community list.
+- **Based on**: opening someone else's public factory in a new tab remembers it (`EditorTab.basedOn`); saving that tab as a new factory
+  sends `based_on`. Shown while the original is public; the original lists public derivatives ("Weiterentwicklungen").
+- **Comments** under public factories (verified e-mail, 2000 chars, 20/h); author edits/deletes, the factory owner and `comments.manage`
+  delete (soft, logged for staff), anyone logged in can report (`reports.comment_id`).
+- **Bookmarks** ("Merken", private, `bookmark_count` public) and **follows** with a feed (`/feed`, badge from `/api/me` `feed_unread`,
+  `users.feed_seen_at`). No e-mail notifications.
+- **Data export**: `GET /api/account/export` → ZIP (account.json + one editor file per factory; JSON when ZipArchive is missing).
+
 ## Previews, products, link previews
 
 - The browser computes both when saving (`ui/src/lib/community/factoryInsights.ts`, the server has no game data):

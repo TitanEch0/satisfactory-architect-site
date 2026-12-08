@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { page } from "$app/state";
-	import { api, formatDate, type FactoryMeta, type User } from "$lib/community/api";
+	import { api, formatDate, type FactoryMeta, type FollowInfo, type User } from "$lib/community/api";
+	import FollowButton from "$lib/community/FollowButton.svelte";
 	import FactoryCard from "$lib/community/FactoryCard.svelte";
 	import { session } from "$lib/community/session.svelte";
 	import { t, tn } from "$lib/community/i18n.svelte";
 
 	const name = $derived(page.params.name ?? "");
-	let user: User | null = $state(null);
+	let user: (User & FollowInfo) | null = $state(null);
 	let factories: FactoryMeta[] = $state([]);
 	let loading = $state(true);
 	let error = $state("");
@@ -44,9 +45,18 @@
 		<div class="avatar">{user.username.slice(0, 1).toUpperCase()}</div>
 		<div>
 			<h1>{user.username}</h1>
-			<div class="c-muted">{t("Mitglied seit {date}", { date: formatDate(user.created_at) })} · {tn(factories.length, "{n} geteilte Factory", "{n} geteilte Factories")}</div>
+			<div class="c-muted">
+				{t("Mitglied seit {date}", { date: formatDate(user.created_at) })} · {tn(factories.length, "{n} geteilte Factory", "{n} geteilte Factories")}
+				· {tn(user.followers, "1 Follower", "{n} Follower")}
+			</div>
 			{#if session.user?.id === user.id}
 				<a href="/konto">{t("Profil bearbeiten")}</a>
+			{:else if session.user}
+				<div class="follow">
+					<FollowButton username={user.username} bind:followed={() => user?.followed ?? false, (v) => user && (user = { ...user, followed: v })} onChange={(info) => user && (user = { ...user, ...info })} />
+				</div>
+			{:else}
+				<a href={`/anmelden?next=${encodeURIComponent("/u/" + user.username)}`}>{t("Anmelden, um zu folgen")}</a>
 			{/if}
 		</div>
 	</div>
@@ -86,6 +96,9 @@
 		background-color: var(--primary);
 		color: var(--button-primary-text-color);
 		flex-shrink: 0;
+	}
+	.follow {
+		margin-top: 6px;
 	}
 	.bio {
 		margin-bottom: 24px;

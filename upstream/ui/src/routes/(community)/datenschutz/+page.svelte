@@ -41,13 +41,28 @@
 		including your username, can be downloaded, copied and rated. Ratings are stored with your account; other users only see the average.
 		Logged-in users can report factories; reports are only visible to the moderation team.
 	</p>
+	<p>
+		When you save a factory again, the previous state is kept as a version (at most one every 10 minutes, a limited number per factory) so you
+		can restore it; versions are only visible to you. If you copy someone else's public factory and share your copy, it shows a link to the
+		original ("Based on …"), and the original lists the public copies.
+	</p>
+
+	<h2>Comments, bookmarks and following</h2>
+	<p>
+		Comments under public factories are visible to everyone together with your username and the time; you can edit and delete your own
+		comments, the factory's creator and the moderators can delete them, and logged-in users can report them. Bookmarks ("Bookmark") are only
+		visible to you; a factory only shows how often it was bookmarked in total. When you follow someone, that person's profile shows the number
+		of followers, not who they are; your feed shows the new public factories of the people you follow.
+	</p>
 
 	<h2>Multi-user collaboration</h2>
 	<p>
 		Shared sessions run on our own server (collab.example.com) and are only available to logged-in users. For a session we process the
 		workspace data of the room, your username, a random session ID and your cursor position, which the other participants see live.
 		The room state is stored so that participants can rejoin; inactive rooms can be deleted after some time. The room ID works like a
-		password: anyone logged in who has it (e.g. via an invite link) can join the room.
+		password: anyone logged in who has it (e.g. via an invite link) can join the room. We also store who created a room, which of their
+		factories it belongs to and whom the creator removed from it. Participants see the usernames of everyone in the room; administrators with
+		the matching permission see active rooms with creator and participants (not the room ID) and can end them.
 	</p>
 
 	<h2>Server logs and abuse protection</h2>
@@ -70,7 +85,13 @@
 	<h2>Deletion</h2>
 	<p>
 		You can delete single factories at any time and delete your account yourself under "My factories → Settings". Your account
-		and all your factories and ratings are removed immediately; they may remain in server backups until those expire.
+		and all your factories, versions, ratings, comments, bookmarks and follows are removed immediately; they may remain in server backups until those expire.
+	</p>
+
+	<h2>Your data</h2>
+	<p>
+		Under "My factories → Settings → My data" you can download everything stored about your account as a ZIP file (account data, ratings,
+		comments, bookmarks, follows and every factory as a file for the editor).
 	</p>
 </article>
 {:else}
@@ -107,6 +128,19 @@
 		(und Administratoren im Rahmen der Moderation). Per Link geteilte Factories kann jeder öffnen, der den Link hat. Öffentliche Factories sind für alle sichtbar, inklusive deines Benutzernamens, und können
 		heruntergeladen, kopiert und bewertet werden. Bewertungen werden mit deinem Konto gespeichert; andere sehen nur den Durchschnitt. Zur Moderation können angemeldete Nutzer Factories melden; Meldungen sind nur für Administratoren sichtbar.
 	</p>
+	<p>
+		Speicherst du eine Factory erneut, bleibt der vorherige Stand als Version erhalten (höchstens einer alle 10 Minuten, eine begrenzte Anzahl je
+		Factory), damit du ihn wiederherstellen kannst; Versionen siehst nur du. Kopierst du eine öffentliche Factory eines anderen Nutzers und teilst
+		deine Kopie, verweist sie auf das Original („Basiert auf …“), und das Original listet die öffentlichen Weiterentwicklungen.
+	</p>
+
+	<h2>Kommentare, Merkliste und Folgen</h2>
+	<p>
+		Kommentare unter öffentlichen Factories sind mit deinem Benutzernamen und dem Zeitpunkt für alle sichtbar; eigene Kommentare kannst du bearbeiten
+		und löschen, der Ersteller der Factory und die Moderation können sie löschen, angemeldete Nutzer können sie melden. Die Merkliste („Merken“)
+		siehst nur du; bei einer Factory wird nur angezeigt, wie oft sie insgesamt gemerkt wurde. Folgst du jemandem, zeigt dessen Profil die Zahl der
+		Follower, nicht wer sie sind; dein Feed zeigt die neuen öffentlichen Factories der Leute, denen du folgst.
+	</p>
 
 	<h2>Gemeinsam bearbeiten (Multi-User)</h2>
 	<p>
@@ -114,6 +148,9 @@
 		verarbeiten wir die Arbeitsbereich-Daten des Raums, deinen Benutzernamen, eine zufällige Sitzungskennung und deine Mausposition, die die
 		anderen Teilnehmer live sehen. Der Raumzustand wird gespeichert, damit Teilnehmer wieder beitreten können; inaktive Räume können nach
 		einiger Zeit gelöscht werden. Die Raum-ID wirkt wie ein Passwort: Wer sie hat (z. B. über einen Einladungslink) und angemeldet ist, kann beitreten.
+		Außerdem speichern wir, wer einen Raum erstellt hat, zu welcher seiner Factories er gehört und wen der Ersteller entfernt hat. Teilnehmer sehen
+		die Benutzernamen aller im Raum; Administratoren mit dem passenden Recht sehen aktive Räume mit Ersteller und Teilnehmern (nicht die Raum-ID)
+		und können sie beenden.
 	</p>
 
 	<h2>Server-Logs und Schutz vor Missbrauch</h2>
@@ -136,7 +173,13 @@
 	<h2>Löschung</h2>
 	<p>
 		Du kannst einzelne Factories jederzeit löschen und dein Konto unter „Meine Factories → Einstellungen“ selbst löschen. Dabei werden dein Konto
-		und alle deine Factories und Bewertungen sofort entfernt; in Server-Backups können sie noch bis zu deren Ablauf enthalten sein.
+		und alle deine Factories, Versionen, Bewertungen, Kommentare, Merkliste und Folgen sofort entfernt; in Server-Backups können sie noch bis zu deren Ablauf enthalten sein.
+	</p>
+
+	<h2>Deine Daten</h2>
+	<p>
+		Unter „Meine Factories → Einstellungen → Meine Daten“ kannst du alles, was zu deinem Konto gespeichert ist, als ZIP-Datei herunterladen
+		(Kontodaten, Bewertungen, Kommentare, Merkliste, Folgen und jede Factory als Datei für den Editor).
 	</p>
 </article>
 {/if}

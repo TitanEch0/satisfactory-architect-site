@@ -12,6 +12,11 @@ class Session {
 	collabUrl: string | null = $state(null);
 	/** how many people may be in one shared session (set in the admin panel) */
 	collabMaxClients: number | null = $state(null);
+	/** factory tags: key -> label (current language) */
+	tags: Record<string, string> = $state({});
+	gameVersions: string[] = $state([]);
+	/** factories shared by followed users since the feed was opened last */
+	feedUnread = $state(0);
 	loaded = $state(false);
 	private pending: Promise<void> | null = null;
 
@@ -25,6 +30,9 @@ class Session {
 				this.registrationOpen = res.registration_open;
 				this.collabUrl = res.collab_url ?? null;
 				this.collabMaxClients = res.collab_max_clients ?? null;
+				this.tags = res.tags ?? {};
+				this.gameVersions = res.game_versions ?? [];
+				this.feedUnread = res.feed_unread ?? 0;
 			})
 			.catch((e) => {
 				console.error("Could not load session", e);

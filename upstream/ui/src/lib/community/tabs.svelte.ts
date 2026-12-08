@@ -7,10 +7,20 @@ import { LocalStorageState } from "$lib/localStorageState.svelte";
 import { ServerConnectionState } from "$lib/sync/ServerConnection.svelte";
 import { linkedFactory, type LinkedFactory } from "./session.svelte";
 
+/** most tabs at the same time */
+export const MAX_TABS = 12;
+
+/** a public factory of someone else that a tab was copied from ("Basiert auf …" when saved) */
+export interface TabSource {
+	id: string;
+	title: string;
+}
+
 export interface EditorTab {
 	id: string;
 	title: string;
 	link: LinkedFactory | null;
+	basedOn?: TabSource | null;
 	/** content hash of the last state saved to the profile (null = never saved) */
 	savedHash: string | null;
 	/** inactive tabs: had unsaved changes when they were left */
@@ -136,6 +146,20 @@ class EditorTabs {
 		}
 	}
 
+	/** sets where the active tab was copied from (used when it is saved as a new factory) */
+	setBasedOn(source: TabSource | null) {
+		this.tabs = this.tabs.map((t) => (t.id === this.activeId ? { ...t, basedOn: source } : t));
+		this.persist();
+	}
+
+	/** the active tab has no profile link and no content worth keeping (a joined session can use it) */
+	activeIsBlank(app: AppState): boolean {
+		const tab = this.active;
+		if (!tab || tab.link) return false;
+		const json = app.toJSON({ forceToJson: true }) as any;
+		return (json.pages ?? []).every((p: any) => (p.nodes ?? []).length === 0);
+	}
+
 	markSaved(hash: string) {
 		this.tabs = this.tabs.map((t) => (t.id === this.activeId ? { ...t, savedHash: hash } : t));
 		this.persist();
@@ -188,12 +212,12 @@ class EditorTabs {
 	}
 
 	/** new empty tab, or a tab with the given content (opened factory) */
-	async open(app: AppState, init?: { json: any; title: string; link: LinkedFactory | null; saved: boolean }): Promise<void> {
+	async open(app: AppState, init?: { json: any; title: string; link: LinkedFactory | null; saved: boolean; basedOn?: TabSource | null }): Promise<void> {
 		if (this.busy) return;
 		this.busy = true;
 		try {
 			await this.stashActive(app);
-			const tab: EditorTab = { id: newId(), title: init?.title ?? "", link: init?.link ?? null, savedHash: null };
+			const tab: EditorTab = { id: newId(), title: init?.title ?? "", link: init?.link ?? null, savedHash: null, basedOn: init?.basedOn ?? null };
 			this.tabs = [...this.tabs, tab];
 			this.activate(app, tab, init?.json ?? null);
 			if (init?.saved) {

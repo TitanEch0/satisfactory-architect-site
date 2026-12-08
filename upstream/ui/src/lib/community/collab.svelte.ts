@@ -41,9 +41,36 @@ class CollabAuth {
 		return ["satisfactory", `auth.${this.token}`];
 	}
 
+	/**
+	 * HTTP API of our collaboration server (participants, removing someone, linking the room to a factory).
+	 * Only works for rooms you are connected to.
+	 */
+	async roomApi<T>(method: "GET" | "POST" | "PUT", roomId: string, action?: "kick" | "factory", body?: unknown): Promise<T> {
+		await this.ensureToken();
+		if (!this.token) throw new Error("not logged in");
+		const base = (this.url ?? session.collabUrl ?? "").replace(/^ws/, "http").replace(/\/+$/, "");
+		const res = await fetch(`${base}/api/rooms/${encodeURIComponent(roomId)}${action ? "/" + action : ""}`, {
+			method,
+			headers: { Authorization: `Bearer ${this.token}`, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+			body: body !== undefined ? JSON.stringify(body) : undefined,
+		});
+		if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
+		return (await res.json()) as T;
+	}
+
 	inviteLink(roomId: string): string {
 		return `${location.origin}/?room=${encodeURIComponent(roomId)}`;
 	}
 }
 
 export const collabAuth = new CollabAuth();
+
+/** what the collaboration server tells about the room you are in */
+export interface RoomInfo {
+	max_clients: number;
+	connections: number;
+	owner: { u: number; n: string } | null;
+	is_owner: boolean;
+	factory: { id: string; title: string } | null;
+	participants: { u: number; n: string; connections: number; is_owner: boolean; is_me: boolean }[];
+}
