@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	import { page } from "$app/state";
 	import { api, formatDate, type Collection, type FactoryMeta, type FollowInfo, type ProfileStats, type User } from "$lib/community/api";
 	import CollectionCard from "$lib/community/CollectionCard.svelte";
@@ -51,6 +52,7 @@
 <svelte:head>
 	<title>{user ? user.username : t("Profil")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo noindex={!user} description={user ? t("Profil von {name}: geteilte Satisfactory-Factories, Sammlungen und Bewertungen.", { name: user.username }) : ""} />
 
 {#if loading && !user}
 	<p class="c-muted">{t("Lade…")}</p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	import { api } from "$lib/community/api";
 	import { session } from "$lib/community/session.svelte";
 	import { onMount } from "svelte";
@@ -24,6 +25,7 @@
 <svelte:head>
 	<title>{t("E-Mail bestätigen")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo noindex />
 
 <div class="wrap c-card">
 	<h1>{t("E-Mail bestätigen")}</h1>

@@ -8,10 +8,12 @@ cd "$(dirname "$0")"
 ROOT="$(pwd)"
 
 # the operator's legal notice is not part of the code: upstream/ui/.env (see upstream/ui/.env.example)
-if ! grep -qE '^VITE_IMPRINT_URL=.+' upstream/ui/.env 2>/dev/null; then
-    echo "upstream/ui/.env with VITE_IMPRINT_URL is missing (copy upstream/ui/.env.example)" >&2
-    exit 1
-fi
+for VAR in VITE_IMPRINT_URL PUBLIC_SITE_URL; do
+    if ! grep -qE "^$VAR=.+" upstream/ui/.env 2>/dev/null; then
+        echo "upstream/ui/.env with $VAR is missing (copy upstream/ui/.env.example)" >&2
+        exit 1
+    fi
+done
 
 (cd upstream/ui && npm run build)
 

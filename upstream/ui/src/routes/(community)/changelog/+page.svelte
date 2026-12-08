@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	// Everything this site adds to the original Satisfactory Architect.
 	import { onMount } from "svelte";
 	import { BASE, CHANGELOG, changelogSeen, latestChangelogId } from "$lib/community/changelog";
@@ -19,6 +20,7 @@
 <svelte:head>
 	<title>{t("Changelog")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo description={t("Was diese Version von Satisfactory Architect gegenüber dem Original ergänzt – die neuesten Änderungen zuerst.")} />
 
 <h1>{t("Changelog")}</h1>
 <p class="c-muted intro">

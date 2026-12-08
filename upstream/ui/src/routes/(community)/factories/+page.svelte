@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
 	import { api, type FactoryMeta, type ModRef, type ProductRef } from "$lib/community/api";
@@ -82,6 +83,7 @@
 <svelte:head>
 	<title>{t("Community-Factories")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo description={t("Community-Factories für Satisfactory: geteilte Fabriken mit Karte, Mods und Bewertungen durchsuchen und direkt im Editor öffnen.")} />
 
 <div class="head">
 	<div>

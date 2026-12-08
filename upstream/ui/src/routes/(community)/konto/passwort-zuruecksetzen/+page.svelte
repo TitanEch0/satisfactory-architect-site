@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	import { api } from "$lib/community/api";
 	import { onMount } from "svelte";
 	import { t } from "$lib/community/i18n.svelte";
@@ -38,6 +39,7 @@
 <svelte:head>
 	<title>{t("Neues Passwort")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo noindex />
 
 <div class="wrap c-card">
 	<h1>{t("Neues Passwort setzen")}</h1>

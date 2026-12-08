@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	import { goto } from "$app/navigation";
 	import { api, formatDate, visibilities, visibilityLabel, type FactoryMeta, type Visibility } from "$lib/community/api";
 	import FactoryCard from "$lib/community/FactoryCard.svelte";
@@ -242,6 +243,7 @@
 <svelte:head>
 	<title>{t("Meine Factories")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo noindex />
 
 {#if session.user}
 	{@const user = session.user}

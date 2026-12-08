@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	// A collection: several factories bundled, e.g. all sections of a megabase. The owner edits and orders it here.
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
@@ -102,6 +103,10 @@
 <svelte:head>
 	<title>{collection ? collection.title : t("Sammlung")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo
+	noindex={!collection || collection.visibility !== "public"}
+	description={collection ? [collection.title, collection.author ? t("Sammlung von {author}", { author: collection.author }) : "", collection.description].filter(Boolean).join(" · ") : ""}
+/>
 
 {#if loading && !collection}
 	<p class="c-muted">{t("Lade…")}</p>

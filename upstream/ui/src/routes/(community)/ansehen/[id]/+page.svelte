@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	import { siteHost } from "$lib/community/site";
 	// Read-only view of a factory in the browser: pages, machines with counts, belts – without opening an editor tab.
 	import { page } from "$app/state";
@@ -196,6 +197,7 @@
 <svelte:head>
 	<title>{factory ? factory.title : "Factory"} · {t("Ansehen")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo noindex />
 
 {#if loading && !factory}
 	<p class="c-muted">{t("Lade…")}</p>

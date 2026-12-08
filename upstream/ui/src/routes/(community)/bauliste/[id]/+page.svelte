@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	// Building list / print view: every machine type with its count and what it runs, power, raw resources and
 	// products – with checkboxes to tick off while building in the game (kept in this browser).
 	import { page } from "$app/state";
@@ -63,6 +64,7 @@
 <svelte:head>
 	<title>{factory ? factory.title : "Factory"} · {t("Bauliste")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo noindex />
 
 {#if loading && !factory}
 	<p class="c-muted">{t("Lade…")}</p>

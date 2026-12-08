@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	// community: two factories side by side – products, raw resources, power, size, alternate recipes.
 	import { page } from "$app/state";
 	import { goto } from "$app/navigation";
@@ -88,6 +89,7 @@
 <svelte:head>
 	<title>{t("Factories vergleichen")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo noindex />
 
 <h1>{t("Factories vergleichen")}</h1>
 <form class="pick" onsubmit={(e) => { e.preventDefault(); apply(); }}>

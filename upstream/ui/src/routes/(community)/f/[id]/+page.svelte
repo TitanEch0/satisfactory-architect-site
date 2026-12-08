@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
 	import { api, factoryUrl, fieldsFromMeta, fieldsToInput, formatDate, modUrl, type FactoryFieldValues, type FactoryMeta } from "$lib/community/api";
@@ -315,6 +316,12 @@
 <svelte:head>
 	<title>{factory ? factory.title : "Factory"} · Satisfactory Architect</title>
 </svelte:head>
+<Seo
+	noindex={!factory || factory.visibility !== "public"}
+	description={factory
+		? [factory.title, factory.author ? t("von {author}", { author: factory.author }) : "", factory.products.length > 0 ? t("Produziert: {list}", { list: factory.products.slice(0, 5).map(refName).join(", ") }) : "", factory.description].filter(Boolean).join(" · ")
+		: ""}
+/>
 
 {#if loading && !factory}
 	<p class="c-muted">{t("Lade…")}</p>

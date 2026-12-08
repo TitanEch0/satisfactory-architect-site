@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	import { goto } from "$app/navigation";
 	import { api, formatDate, type AdminReport, type AdminUser, type AdminUserDetails, type Announcement, type AnnouncementInput, type SystemStatus, type FactoryMeta, type Permission, type Role, type SettingKey, type SiteSettings, type AdminSession, type Challenge, type ChallengeInput } from "$lib/community/api";
 	import WeeklyBars from "$lib/community/WeeklyBars.svelte";
@@ -620,6 +621,7 @@
 <svelte:head>
 	<title>Admin · Satisfactory Architect</title>
 </svelte:head>
+<Seo noindex />
 
 {#if !session.loaded}
 	<p class="c-muted">{t("Lade…")}</p>

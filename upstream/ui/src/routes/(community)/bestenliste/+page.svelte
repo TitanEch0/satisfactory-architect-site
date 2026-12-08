@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	// Leaderboard of a month: most active creators and most popular factories (ratings, bookmarks, comments, wins).
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
@@ -49,6 +50,7 @@
 <svelte:head>
 	<title>{t("Bestenliste")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo description={t("Bestenliste der Community: die aktivsten Satisfactory-Bauer und die am besten bewerteten Factories.")} />
 
 <div class="head">
 	<div>

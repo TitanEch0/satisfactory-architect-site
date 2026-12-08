@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	// New public factories of the creators you follow.
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
@@ -46,6 +47,7 @@
 <svelte:head>
 	<title>{t("Feed")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo noindex />
 
 <h1>{t("Feed")}</h1>
 <p class="c-muted intro">

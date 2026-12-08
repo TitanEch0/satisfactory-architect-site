@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	// One challenge: task, phases, entries; submit your own public factory, vote for one of the others.
 	import { page } from "$app/state";
 	import { api, formatDate, type Challenge, type FactoryMeta } from "$lib/community/api";
@@ -79,6 +80,7 @@
 <svelte:head>
 	<title>{challenge ? challenge.title : t("Challenge")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo noindex={!challenge} description={challenge ? [challenge.title, challenge.description].filter(Boolean).join(" · ") : ""} />
 
 <a class="back" href="/challenges">← {t("Alle Challenges")}</a>
 

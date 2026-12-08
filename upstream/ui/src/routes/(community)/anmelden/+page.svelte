@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	import { api } from "$lib/community/api";
 	import { nextPath, session } from "$lib/community/session.svelte";
 	import { onMount } from "svelte";
@@ -116,6 +117,7 @@
 <svelte:head>
 	<title>{mode === "register" ? t("Registrieren") : t("Anmelden")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo noindex />
 
 <div class="wrap">
 	<div class="c-card box">

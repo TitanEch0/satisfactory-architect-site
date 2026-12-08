@@ -253,7 +253,7 @@ the next `id`: the "Changelog" buttons (editor bar, community menu) show a dot u
 ## Deploy
 
 Once: copy `upstream/ui/.env.example` to `upstream/ui/.env` and set `VITE_IMPRINT_URL` (legal notice / privacy policy of
-the operator, linked in the footer and on /datenschutz). `.env` is not committed; the build stops without it.
+the operator, linked in the footer and on /datenschutz) and `PUBLIC_SITE_URL` (the site's address, for link previews). `.env` is not committed; the build stops without it.
 
 1. `bash build-release.sh` -> `release.zip`, `release.sha256`
 2. Upload `release.zip` to `/var/www/vhosts/example.com/satisfactory.example.com/deploy/release.zip` (Plesk `put_domains_by_id_fs_content`, id 53)

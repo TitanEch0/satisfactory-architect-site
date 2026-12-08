@@ -8,6 +8,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const sources = [
 	"src/lib/community",
 	"src/routes/(community)",
+	"src/routes/+page.svelte",
 	"src/lib/components/PageView/PropertiesToolbar.svelte",
 	"src/lib/components/OverlayLayer/ConnectionOverlay.svelte",
 	"src/lib/components/OverlayLayer/ReconnectOverlay.svelte",

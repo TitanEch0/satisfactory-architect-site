@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	// Notifications: comments, ratings, new followers, remixes, invitations, recommendations.
 	import { goto } from "$app/navigation";
 	import { onMount } from "svelte";
@@ -74,6 +75,7 @@
 <svelte:head>
 	<title>{t("Benachrichtigungen")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo noindex />
 
 <div class="head">
 	<h1>{t("Benachrichtigungen")}</h1>

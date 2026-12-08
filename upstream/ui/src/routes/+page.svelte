@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
+	import { t } from "$lib/community/i18n.svelte";
 	import { browser } from "$app/environment";
     import AppStateView from "./AppStateView.svelte";
 
@@ -16,9 +18,9 @@
 </script>
 
 <svelte:head>
-	<title>Satisfactory Architect</title>
-	<meta name="description" content="A tool for planning, managing and visualizing Satisfactory factories." />
+	<title>{t("Satisfactory Architect – Fabrikplaner für Satisfactory")}</title>
 </svelte:head>
+<Seo description={t("Plane deine Satisfactory-Fabriken im Browser: Produktionsketten, Strom und Übertakten, fertige Vorlagen, gemeinsames Bearbeiten und Community-Factories.")} />
 
 {#if isBrowserSupported}
 	<AppStateView />

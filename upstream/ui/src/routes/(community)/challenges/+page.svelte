@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from "$lib/community/Seo.svelte";
 	// Community challenges: a task from the team, entries, vote, winner.
 	import { onMount } from "svelte";
 	import { api, formatDate, type Challenge } from "$lib/community/api";
@@ -25,6 +26,7 @@
 <svelte:head>
 	<title>{t("Challenges")} · Satisfactory Architect</title>
 </svelte:head>
+<Seo description={t("Challenges der Community: Aufgaben für Satisfactory-Fabriken, eingereichte Lösungen und Gewinner.")} />
 
 <div class="head">
 	<div>

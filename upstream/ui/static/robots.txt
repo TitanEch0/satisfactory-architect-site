@@ -1,0 +1,11 @@
+# Search engines: everything public may be indexed; accounts, admin and the API stay out.
+# Shared factories that are only "by link" carry noindex themselves.
+User-agent: *
+Disallow: /api/
+Allow: /api/factories/*/thumb
+Disallow: /admin
+Disallow: /konto
+Disallow: /benachrichtigungen
+Disallow: /feed
+Disallow: /anmelden
+Disallow: /vergleich

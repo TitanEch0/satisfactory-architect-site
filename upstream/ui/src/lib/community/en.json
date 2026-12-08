@@ -1196,5 +1196,14 @@
 	"gemischt": "mixed",
 	"Takt der Maschinen (1–250 %). Die Menge pro Minute bleibt gleich, die Anzahl der Maschinen und der Strom ändern sich.": "Clock speed of the machines (1–250 %). The rate per minute stays the same, the number of machines and the power change.",
 	"Ganze Maschinen (Takt anpassen)": "Whole machines (adjust clock)",
-	"Takt auf 100 % zurücksetzen": "Reset clock to 100 %"
+	"Takt auf 100 % zurücksetzen": "Reset clock to 100 %",
+	"Community-Factories für Satisfactory: geteilte Fabriken mit Karte, Mods und Bewertungen durchsuchen und direkt im Editor öffnen.": "Community factories for Satisfactory: browse shared factories with map, mods and ratings and open them right in the editor.",
+	"Profil von {name}: geteilte Satisfactory-Factories, Sammlungen und Bewertungen.": "Profile of {name}: shared Satisfactory factories, collections and ratings.",
+	"Sammlung von {author}": "Collection by {author}",
+	"Challenges der Community: Aufgaben für Satisfactory-Fabriken, eingereichte Lösungen und Gewinner.": "Community challenges: tasks for Satisfactory factories, submitted solutions and winners.",
+	"Bestenliste der Community: die aktivsten Satisfactory-Bauer und die am besten bewerteten Factories.": "Community leaderboard: the most active Satisfactory builders and the best-rated factories.",
+	"Was diese Version von Satisfactory Architect gegenüber dem Original ergänzt – die neuesten Änderungen zuerst.": "What this version of Satisfactory Architect adds to the original – newest changes first.",
+	"Satisfactory Architect – Fabrikplaner für Satisfactory": "Satisfactory Architect – factory planner for Satisfactory",
+	"Plane deine Satisfactory-Fabriken im Browser: Produktionsketten, Strom und Übertakten, fertige Vorlagen, gemeinsames Bearbeiten und Community-Factories.": "Plan your Satisfactory factories in the browser: production chains, power and overclocking, ready-made templates, editing together and community factories.",
+	"Produziert: {list}": "Produces: {list}"
 }
