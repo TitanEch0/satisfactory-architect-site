@@ -4,7 +4,13 @@
 	import SfIconView from "../SFIconView.svelte";
 	import SvgInput from "../SvgInput.svelte";
 	import { floatToString, formatPower, parseFloatExpr } from "$lib/utilties";
-	import { generatorPower, linkGenerators, outputOfGenerator, pagePower, powerConnectorSlots, powerOutputs, POWER_ICON } from "$lib/community/power";
+	import {
+		connectConsumers, consumerPower, exportPool, factoryPowerExports, generatorFree, generatorPower, isConsumer, linkGenerators,
+		outputOfGenerator, poolBreakdown, powerConnectorSlots, signedPower, powerOutputs, powerSources, sourceLoad, sourceOfConsumer, POWER_ICON,
+	} from "$lib/community/power";
+	import type { PowerSourceRef } from "../../datamodel/GraphNode.svelte";
+	import { getContext } from "svelte";
+	import type { EventStream } from "$lib/EventStream.svelte";
 	import { t } from "$lib/community/i18n.svelte";
 	import { resourceJointNodeRadius } from "$lib/datamodel/constants";
 	import { globals } from "../../datamodel/globals.svelte";
@@ -74,49 +80,98 @@
 		return factoryPage.name;
 	});
 
-	// example.com: power the used page offers through its named power outputs (× number of copies)
-	const factoryPower = $derived.by(() => {
-		const d = node.properties.details;
-		if (d.type !== "factory-reference") return [];
-		const ref = page.context.appState.pages.find((p) => p.id === d.factoryId);
-		if (!ref || ref.id === page.id) return [];
-		const copies = Number(node.properties.multiplier) || 0;
-		return pagePower(ref, new Set([page.id])).exports
-			.filter((e) => e.mw > 0)
-			.map((e) => ({ name: e.name, mw: e.mw * copies }));
-	});
-	// example.com: power connectors on the right edge – the outputs of a used factory page, or the power of a generator
-	// (yellow when it feeds a named power output, grey otherwise)
+	// example.com: power connectors. Right edge: the power outputs of a used factory page, or the power of a generator
+	// (yellow when it feeds a power output or buildings, grey otherwise). Left edge: the power input of a building.
+	// Lines are dragged between them like between item joints.
+	const R = resourceJointNodeRadius;
+
+	// what every source has left: a power output is one pool shared by its own page and every page that uses it as a
+	// factory, so the same number shows wherever it appears
 	const powerSlots = $derived.by(() => {
 		const d = node.properties.details;
-		let entries: { name: string; mw: number; linked: boolean; draggable: boolean }[] = [];
+		let entries: { ref: PowerSourceRef; name: string; mw: number; load: number; free: number; breakdown: string; linked: boolean; generator: boolean }[] = [];
 		if (d.type === "factory-reference") {
-			entries = factoryPower.map((e) => ({ ...e, linked: true, draggable: false }));
+			const source = page.context.appState.pages.find((p) => p.id === d.factoryId);
+			entries = factoryPowerExports(page, node).map((e) => {
+				const ref = { node: node.id, output: e.nodeId };
+				const load = sourceLoad(page, ref);
+				const pool = source ? exportPool(source, e.nodeId) : undefined;
+				return {
+					ref, name: e.name, mw: e.mw, load,
+					free: pool?.free ?? e.mw - load,
+					breakdown: pool && source ? poolBreakdown(pool, source, page.id) : "",
+					linked: true, generator: false,
+				};
+			});
 		} else if (d.type === "power-production") {
 			const out = outputOfGenerator(page, node.id);
-			entries = [{ name: (out?.properties as { name?: string } | undefined)?.name ?? "", mw: generatorPower(node), linked: !!out, draggable: true }];
+			const ref = { node: node.id };
+			const load = sourceLoad(page, ref);
+			const mw = generatorPower(node);
+			const pool = out ? exportPool(page, out.id) : undefined;
+			entries = [{
+				ref, name: (out?.properties as { name?: string } | undefined)?.name ?? "", mw, load,
+				free: generatorFree(page, node),
+				breakdown: pool ? poolBreakdown(pool, page, page.id) : "",
+				linked: !!out || load > 0, generator: true,
+			}];
 		}
-		const slots = powerConnectorSlots(page, node, entries.length, resourceJointNodeRadius);
+		const slots = powerConnectorSlots(page, node, entries.length, R);
 		return entries.map((e, i) => ({ ...e, ...slots[i] }));
 	});
 
-	// example.com: drag a line from a generator's power connector – drop on a power output to feed it, on free space to
-	// create a new power output there
-	let linkDrag: { x: number; y: number } | null = $state(null);
+	const powerInput = $derived.by(() => {
+		if (!isConsumer(node)) return null;
+		const slot = powerConnectorSlots(page, node, 1, R, "input")[0];
+		return { ...slot, mw: consumerPower(node), src: sourceOfConsumer(page, node, R) };
+	});
+
+	/** S-curve between two connectors (local coordinates), leaving the source to the right, entering the input from the left */
+	function curve(sx: number, sy: number, ex: number, ey: number): string {
+		const dx = Math.max(60, Math.abs(ex - sx) / 2);
+		return `M${sx},${sy} C${sx + dx},${sy} ${ex - dx},${ey} ${ex},${ey}`;
+	}
+
+	const inputLine = $derived.by(() => {
+		const src = powerInput?.src;
+		if (!powerInput || !src) return null;
+		return curve(src.x + R - node.position.x, src.y - node.position.y, powerInput.x - R, powerInput.y);
+	});
+
+	const eventStream = getContext<EventStream>("event-stream");
+
+	/** click or right-click on the line to this building's power input: menu to remove just this connection */
+	function inputLineMenu(e: MouseEvent) {
+		e.preventDefault();
+		e.stopPropagation();
+		eventStream.emit({
+			type: "showContextMenu",
+			x: e.clientX,
+			y: e.clientY,
+			items: [{ label: t("Strom-Verbindung entfernen"), icon: "delete", onClick: () => connectConsumers(page, null, [node.id]) }],
+		});
+	}
+
+	// dragging a line: from a power source (to a building, a power output or free space) or from a power input (to a source)
+	type DragKind = { type: "source"; ref: PowerSourceRef; generator: boolean } | { type: "input" };
+	let linkDrag: { fx: number; fy: number; x: number; y: number; input: boolean } | null = $state(null);
 	let linkStart: { x: number; y: number } | null = null;
+	let dragKind: DragKind | null = null;
 
 	function pointOf(e: MouseEvent | TouchEvent): { x: number; y: number } {
 		const src = "touches" in e ? (e.touches[0] ?? e.changedTouches[0]) : e;
 		return page.screenToPageCoords({ x: src.clientX, y: src.clientY });
 	}
 
-	function startLink(e: MouseEvent | TouchEvent) {
+	function startLink(e: MouseEvent | TouchEvent, kind: DragKind, from: { x: number; y: number }) {
 		if ("button" in e && e.button !== 0) return;
 		e.stopPropagation();
 		e.preventDefault();
 		const p = pointOf(e);
 		linkStart = p;
-		linkDrag = { x: p.x - node.position.x, y: p.y - node.position.y };
+		dragKind = kind;
+		const input = kind.type === "input";
+		linkDrag = { fx: from.x + (input ? -R : R), fy: from.y, x: p.x - node.position.x, y: p.y - node.position.y, input };
 		window.addEventListener("mousemove", moveLink);
 		window.addEventListener("touchmove", moveLink, { passive: false });
 		window.addEventListener("mouseup", endLink);
@@ -125,8 +180,37 @@
 
 	function moveLink(e: MouseEvent | TouchEvent) {
 		if ("touches" in e) e.preventDefault();
+		if (!linkDrag) return;
 		const p = pointOf(e);
-		linkDrag = { x: p.x - node.position.x, y: p.y - node.position.y };
+		linkDrag = { ...linkDrag, x: p.x - node.position.x, y: p.y - node.position.y };
+	}
+
+	function inside(n: { position: { x: number; y: number }; size: { x: number; y: number } }, p: { x: number; y: number }): boolean {
+		return Math.abs(p.x - n.position.x) <= n.size.x / 2 && Math.abs(p.y - n.position.y) <= n.size.y / 2;
+	}
+
+	/** the building under the point – its power input or its box */
+	function consumerAt(p: { x: number; y: number }) {
+		for (const n of page.nodes.values()) {
+			if (!isConsumer(n)) continue;
+			const slot = powerConnectorSlots(page, n, 1, R, "input")[0];
+			if (Math.hypot(p.x - n.position.x - slot.x, p.y - n.position.y - slot.y) <= R + 10 || inside(n, p)) return n;
+		}
+		return undefined;
+	}
+
+	/** the power source under the point – a connector, or the nearest connector of the node under the point */
+	function sourceAt(p: { x: number; y: number }) {
+		const all = powerSources(page, R);
+		const dist = (s: { x: number; y: number }) => Math.hypot(p.x - s.x, p.y - s.y);
+		const near = all.filter((s) => dist(s) <= R + 10 || inside(s.node, p));
+		return near.sort((a, b) => dist(a) - dist(b))[0];
+	}
+
+	/** a building that is part of a selection passes the action on to all selected buildings */
+	function consumerIds(n: { id: string }): string[] {
+		if (!page.selectedNodes.has(n.id)) return [n.id];
+		return [...page.selectedNodes].filter((id) => isConsumer(page.nodes.get(id)));
 	}
 
 	function endLink(e: MouseEvent | TouchEvent) {
@@ -136,15 +220,36 @@
 		window.removeEventListener("touchend", endLink);
 		const p = pointOf(e);
 		const start = linkStart;
+		const kind = dragKind;
 		linkDrag = null;
 		linkStart = null;
-		const target = powerOutputs(page).find((o) => Math.abs(p.x - o.position.x) <= o.size.x / 2 && Math.abs(p.y - o.position.y) <= o.size.y / 2);
+		dragKind = null;
+		if (!kind) return;
+		if (kind.type === "input") {
+			const src = sourceAt(p);
+			if (src) connectConsumers(page, src.ref, consumerIds(node));
+			return;
+		}
+		const consumer = consumerAt(p);
+		if (consumer) {
+			connectConsumers(page, kind.ref, consumerIds(consumer));
+			return;
+		}
+		if (!kind.generator) return;
+		const target = powerOutputs(page).find((o) => inside(o, p));
 		if (target) {
 			linkGenerators(page, target, [node.id]);
 		} else if (start && Math.hypot(p.x - start.x, p.y - start.y) > 40) {
 			const out = page.makeNewNode({ type: "power-output", name: page.name, sources: [] }, { x: p.x + 110, y: p.y });
 			linkGenerators(page, out, [node.id]);
 		}
+	}
+
+	function sourceTitle(s: { name: string; mw: number; free: number; breakdown: string; linked: boolean }): string {
+		if (!s.linked && s.free >= s.mw - 1e-6) return t("{mw} – zu einem Gebäude oder Strom-Ausgang ziehen (oder auf freie Fläche für einen neuen Ausgang)", { mw: formatPower(s.mw) });
+		const head = `${s.name ? `${s.name}: ` : ""}${t("{free} frei", { free: signedPower(s.free) })}`;
+		const breakdown = s.breakdown ? `\n\n${s.breakdown}` : "";
+		return `${head}${breakdown}\n\n${t("Zu einem Gebäude ziehen, um es zu versorgen")}`;
 	}
 
 	$effect(() => node.reorderRecipeJoints(page));
@@ -193,30 +298,66 @@
 			textAlign="right"
 		/>
 	{/if}
-	{#if linkDrag && powerSlots[0]}
-		{@const s0 = powerSlots[0]}
-		<path class="power-drag-line" d={`M${s0.x + resourceJointNodeRadius},${s0.y} C${(s0.x + linkDrag.x) / 2},${s0.y} ${(s0.x + linkDrag.x) / 2},${linkDrag.y} ${linkDrag.x},${linkDrag.y}`} />
+	{#if inputLine}
+		<g class="power-link-group">
+			<path class="power-link" d={inputLine} />
+			<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+			<path
+				class="power-link-hit"
+				d={inputLine}
+				onmousedown={(e) => e.stopPropagation()}
+				ontouchstart={(e) => e.stopPropagation()}
+				onclick={inputLineMenu}
+				oncontextmenu={inputLineMenu}
+			><title>{t("Klicken, um diese Strom-Verbindung zu entfernen")}</title></path>
+		</g>
+	{/if}
+	{#if linkDrag}
+		<path class="power-drag-line" d={linkDrag.input ? curve(linkDrag.x, linkDrag.y, linkDrag.fx, linkDrag.fy) : curve(linkDrag.fx, linkDrag.fy, linkDrag.x, linkDrag.y)} />
 		<circle class="power-drag-end" cx={linkDrag.x} cy={linkDrag.y} r="5" />
 	{/if}
 	{#each powerSlots as s, i (i)}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<g
-			class="power-joint"
+			class="power-joint draggable"
 			class:unlinked={!s.linked}
-			class:draggable={s.draggable}
 			transform={`translate(${s.x}, ${s.y})`}
-			onmousedown={s.draggable ? startLink : undefined}
-			ontouchstart={s.draggable ? startLink : undefined}
+			onmousedown={(e) => startLink(e, { type: "source", ref: s.ref, generator: s.generator }, s)}
+			ontouchstart={(e) => startLink(e, { type: "source", ref: s.ref, generator: s.generator }, s)}
 		>
-			<title>{s.linked ? `${s.name ? `${s.name}: ` : ""}+${formatPower(s.mw)}` : t("{mw} – zu einem Strom-Ausgang ziehen (oder auf freie Fläche für einen neuen)", { mw: formatPower(s.mw) })}</title>
-			<circle r={resourceJointNodeRadius} />
+			<title>{sourceTitle(s)}</title>
+			<circle r={R} />
 			<g class="power-icon">
-				<SfIconView icon={POWER_ICON} x={-11} y={-11} size={22} quality="min" />
+				<SfIconView icon={POWER_ICON} x={-(R - 4)} y={-(R - 4)} size={(R - 4) * 2} quality="min" />
 			</g>
-			<text class="power-mw" x="0" y={resourceJointNodeRadius + 12} text-anchor="middle">{formatPower(s.mw)}</text>
-			{#if s.name}<text class="power-name" x="0" y={resourceJointNodeRadius + 24} text-anchor="middle">{s.name}</text>{/if}
+			<!-- like the rate of an item joint; only what is still available -->
+			<g class="power-mw" class:over={s.free < -1e-6}>
+				<SvgInput x={-30} y={11} width={60} height={9} fontSize={11} textAlign="center" value={signedPower(s.free)} />
+			</g>
+			{#if s.name}<text class="power-name" x="0" y={R + 13} text-anchor="middle">{s.name}</text>{/if}
 		</g>
 	{/each}
+	{#if powerInput}
+		{@const pin = powerInput}
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<g
+			class="power-joint draggable"
+			class:unlinked={!pin.src}
+			transform={`translate(${pin.x}, ${pin.y})`}
+			onmousedown={(e) => startLink(e, { type: "input" }, pin)}
+			ontouchstart={(e) => startLink(e, { type: "input" }, pin)}
+		>
+			<title>{pin.src ? t("Strom von „{name}“: {mw}", { name: pin.src.name, mw: formatPower(pin.mw) }) : t("Braucht {mw} – zu einer Stromquelle ziehen", { mw: formatPower(pin.mw) })}</title>
+			<circle r={R} />
+			<g class="power-icon">
+				<SfIconView icon={POWER_ICON} x={-(R - 4)} y={-(R - 4)} size={(R - 4) * 2} quality="min" />
+			</g>
+			<g class="power-mw">
+				<SvgInput x={-30} y={11} width={60} height={9} fontSize={11} textAlign="center" value={formatPower(pin.mw)} />
+			</g>
+			{#if pin.src?.name}<text class="power-name" x="0" y={R + 13} text-anchor="middle">{pin.src.name}</text>{/if}
+		</g>
+	{/if}
 	{#if factoryName}
 		<foreignObject
 			x={-node.size.x / 2 + 12}
@@ -266,6 +407,26 @@
 		}
 	}
 
+	.power-link {
+		fill: none;
+		stroke: #e5b93a;
+		stroke-width: 2;
+		stroke-dasharray: 6 5;
+		opacity: 0.8;
+		pointer-events: none;
+	}
+	.power-link-hit {
+		fill: none;
+		stroke: transparent;
+		stroke-width: 14;
+		pointer-events: stroke;
+		cursor: pointer;
+	}
+	.power-link-group:hover .power-link {
+		stroke-dasharray: none;
+		stroke-width: 3;
+		opacity: 1;
+	}
 	.power-drag-line {
 		fill: none;
 		stroke: #e5b93a;
@@ -285,12 +446,14 @@
 		circle {
 			fill: var(--node-background-color);
 			stroke: #e5b93a;
-			stroke-width: 2;
+			stroke-width: var(--rounded-border-width);
 		}
 		.power-mw {
-			font-size: 11px;
+			--node-editable-text-color: #e5b93a;
 			font-weight: 600;
-			fill: #e5b93a;
+		}
+		.power-mw.over {
+			--node-editable-text-color: var(--error-color, #e5533a);
 		}
 		.power-name {
 			font-size: 10px;
@@ -303,8 +466,8 @@
 				stroke-dasharray: 4 3;
 			}
 			.power-mw {
-				fill: currentColor;
-				opacity: 0.7;
+				--node-editable-text-color: currentColor;
+				opacity: 0.8;
 			}
 		}
 	}

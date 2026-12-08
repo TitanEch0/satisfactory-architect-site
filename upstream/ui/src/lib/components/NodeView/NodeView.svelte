@@ -13,7 +13,7 @@
 	import { blockStateChanges, globals, unblockStateChanges } from "../../datamodel/globals.svelte";
 	import TextNoteNodeView from "./TextNoteNodeView.svelte";
 	import PowerOutputNodeView from "$lib/community/PowerOutputNodeView.svelte";
-	import { createOutputFor, isGenerator, linkGenerators, outputOfGenerator, powerOutputs } from "$lib/community/power";
+	import { connectConsumers, createOutputFor, isConsumer, isGenerator, linkGenerators, outputOfGenerator, powerOutputs, powerSources, samePowerSource } from "$lib/community/power";
 	import { type ServerConnection } from "$lib/sync/ServerConnection.svelte";
 	
 	interface Props {
@@ -162,6 +162,37 @@
 					label: t("Vom Strom-Ausgang trennen"),
 					icon: "delete",
 					onClick: () => linkGenerators(page, null, ids),
+				});
+			}
+		}
+		// example.com: buildings take their power from a generator or a power output of a used factory
+		if (isConsumer(node)) {
+			const targets = isSelected && selectedCount > 1
+				? [...page.selectedNodes].map((id) => page.nodes.get(id)).filter((n): n is GraphNode => isConsumer(n))
+				: [node];
+			const ids = targets.map((n) => n.id);
+			const sourceOf = (n: GraphNode) => (n.properties as GraphNodeProductionProperties).powerSource;
+			const sources = powerSources(page).slice(0, 12);
+			// same name more than once (two generators of one grid, a factory used twice): number them
+			const total = new Map<string, number>();
+			for (const src of sources) total.set(src.name, (total.get(src.name) ?? 0) + 1);
+			const seen = new Map<string, number>();
+			for (const src of sources) {
+				const k = (seen.get(src.name) ?? 0) + 1;
+				seen.set(src.name, k);
+				const name = (total.get(src.name) ?? 0) > 1 ? `${src.name} (${k})` : src.name;
+				const linked = targets.every((n) => samePowerSource(sourceOf(n), src.ref));
+				items.push({
+					label: linked ? t("Strom von „{name}“ ✓", { name }) : t("Strom von „{name}“ beziehen", { name }),
+					icon: "power",
+					onClick: () => connectConsumers(page, linked ? null : src.ref, ids),
+				});
+			}
+			if (targets.some((n) => sourceOf(n))) {
+				items.push({
+					label: t("Strom-Eingang trennen"),
+					icon: "delete",
+					onClick: () => connectConsumers(page, null, ids),
 				});
 			}
 		}

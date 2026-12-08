@@ -53,6 +53,16 @@ export interface GraphNodeProductionProperties {
 	autoMultiplier: boolean;
 	resourceJoints: ResourceJointInfo[];
 	customColor?: string;
+	/** example.com: where a power consuming building takes its power from (null = not connected) */
+	powerSource?: PowerSourceRef | null;
+}
+/**
+ * example.com: a power source on the same page – a generator node, or a factory-reference node together with the id of
+ * the power output (in the used page) it offers.
+ */
+export interface PowerSourceRef {
+	node: Id;
+	output?: Id;
 }
 export type LayoutOrientation = "top" | "bottom" | "left" | "right";
 export type JointDragType = "drag-to-connect" | "click-to-connect";
@@ -342,6 +352,16 @@ export class GraphNode<T extends GraphNodeProperties = GraphNodeProperties> impl
 				.map((id) => mapper.mapId(id));
 		}
 		if (this.properties.type === "production") {
+			// example.com: keep the power link only when its source was copied/imported too
+			const src = this.properties.powerSource;
+			if (src) {
+				this.properties.powerSource = mapper.hasOldId(src.node)
+					? {
+						node: mapper.mapId(src.node),
+						...(src.output ? { output: pasteSource === "external" && mapper.hasOldId(src.output) ? mapper.mapId(src.output) : src.output } : {}),
+					}
+					: null;
+			}
 			for (const joint of this.properties.resourceJoints) {
 				joint.id = mapper.mapId(joint.id);
 			}

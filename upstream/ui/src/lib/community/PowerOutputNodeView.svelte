@@ -7,8 +7,10 @@
 	import { satisfactoryDatabase as db } from "$lib/satisfactoryDatabase";
 	import { t } from "./i18n.svelte";
 	import { buildingName } from "./gameNames";
-	import { generatorPower, linkedGenerators, powerConnectorSlots, POWER_ICON } from "./power";
+	import { exportPool, generatorPower, linkedGenerators, linkGenerators, poolBreakdown, powerConnectorSlots, POWER_ICON, signedPower } from "./power";
 	import SfIconView from "$lib/components/SFIconView.svelte";
+	import { getContext } from "svelte";
+	import type { EventStream } from "$lib/EventStream.svelte";
 
 	const { node }: { node: GraphNode<GraphNodePowerOutputProperties> } = $props();
 
@@ -16,7 +18,23 @@
 	const isSelected = $derived(page.selectedNodes.has(node.id));
 	const isSelectable = $derived(isNodeSelectable(node));
 	const generators = $derived(linkedGenerators(page, node));
-	const mw = $derived(generators.reduce((sum, g) => sum + generatorPower(g), 0));
+	const gross = $derived(generators.reduce((sum, g) => sum + generatorPower(g), 0));
+	// what is still available after this page and every page using it as a factory took their share
+	const pool = $derived(exportPool(page, node.id));
+	const free = $derived(pool?.free ?? gross);
+	const eventStream = getContext<EventStream>("event-stream");
+
+	/** click or right-click on a line: menu to remove just this connection */
+	function lineMenu(e: MouseEvent, generatorId: string) {
+		e.preventDefault();
+		e.stopPropagation();
+		eventStream.emit({
+			type: "showContextMenu",
+			x: e.clientX,
+			y: e.clientY,
+			items: [{ label: t("Strom-Verbindung entfernen"), icon: "delete", onClick: () => linkGenerators(page, null, [generatorId]) }],
+		});
+	}
 
 	// "10 × Kohlegenerator, 2 × Treibstoffgenerator"
 	const summary = $derived.by(() => {
@@ -44,12 +62,23 @@
 </script>
 
 {#each lines as l (l.id)}
-	<path class="power-link" d={l.d} />
+	<g class="power-link-group">
+		<path class="power-link" d={l.d} />
+		<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+		<path
+			class="power-link-hit"
+			d={l.d}
+			onmousedown={(e) => e.stopPropagation()}
+			ontouchstart={(e) => e.stopPropagation()}
+			onclick={(e) => lineMenu(e, l.id)}
+			oncontextmenu={(e) => lineMenu(e, l.id)}
+		><title>{t("Klicken, um diese Strom-Verbindung zu entfernen")}</title></path>
+	</g>
 {/each}
 <g class="power-output" class:selectable={isSelectable} class:selected={isSelected}>
 	<rect class="background" x={-node.size.x / 2} y={-node.size.y / 2} width={node.size.x} height={node.size.y} />
 	<foreignObject x={-node.size.x / 2} y={-node.size.y / 2} width={node.size.x} height={node.size.y}>
-		<div class="content" title={summary}>
+		<div class="content" title={pool ? `${summary}\n\n${poolBreakdown(pool, page, page.id)}` : summary}>
 			<span class="bolt power-icon" aria-hidden="true"><SfIconView icon={POWER_ICON} size={30} /></span>
 			<div class="text">
 				<input
@@ -62,7 +91,7 @@
 					onkeydown={(e) => e.stopPropagation()}
 				/>
 				{#if generators.length > 0}
-					<span class="value">+{formatPower(mw)} · {summary}</span>
+					<span class="value" class:over={free < -1e-6}>{free < -1e-6 ? signedPower(free) : `+${formatPower(free)}`} · {summary}</span>
 				{:else}
 					<span class="value none">{t("Kein Kraftwerk angeschlossen – Rechtsklick auf ein Kraftwerk")}</span>
 				{/if}
@@ -79,6 +108,18 @@
 		stroke-dasharray: 6 5;
 		opacity: 0.8;
 		pointer-events: none;
+	}
+	.power-link-hit {
+		fill: none;
+		stroke: transparent;
+		stroke-width: 14;
+		pointer-events: stroke;
+		cursor: pointer;
+	}
+	.power-link-group:hover .power-link {
+		stroke-dasharray: none;
+		stroke-width: 3;
+		opacity: 1;
 	}
 	.power-output {
 		.background {
@@ -137,6 +178,9 @@
 			white-space: nowrap;
 			overflow: hidden;
 			text-overflow: ellipsis;
+			&.over {
+				color: var(--error-color, #e5533a);
+			}
 			&.none {
 				opacity: 0.75;
 				color: inherit;

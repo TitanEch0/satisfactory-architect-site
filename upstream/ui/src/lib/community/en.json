@@ -1161,5 +1161,16 @@
 	"Strom-Ausgang für alle freien Kraftwerke ({n})": "Power output for all free generators ({n})",
 	"Kein Kraftwerk angeschlossen – Rechtsklick auf ein Kraftwerk": "No generator connected – right-click a generator",
 	"Kraftwerke an einen Strom-Ausgang anschließen, damit andere Seiten ihren Strom nutzen können, die diese Seite als Factory einbinden. Einzeln: Rechtsklick auf ein Kraftwerk.": "Connect generators to a power output so other pages that use this page as a factory can use their power. Single ones: right-click a generator.",
-	"{mw} – zu einem Strom-Ausgang ziehen (oder auf freie Fläche für einen neuen)": "{mw} – drag to a power output (or to free space for a new one)"
+	"{mw} – zu einem Gebäude oder Strom-Ausgang ziehen (oder auf freie Fläche für einen neuen Ausgang)": "{mw} – drag to a building or power output (or to free space for a new output)",
+	"Zu einem Gebäude ziehen, um es zu versorgen": "Drag to a building to power it",
+	"Strom von „{name}“: {mw}": "Power from \"{name}\": {mw}",
+	"Braucht {mw} – zu einer Stromquelle ziehen": "Needs {mw} – drag to a power source",
+	"Strom von „{name}“ ✓": "Power from \"{name}\" ✓",
+	"Strom von „{name}“ beziehen": "Take power from \"{name}\"",
+	"Strom-Eingang trennen": "Disconnect power input",
+	"{free} frei": "{free} available",
+	"Strom-Verbindung entfernen": "Remove power connection",
+	"Klicken, um diese Strom-Verbindung zu entfernen": "Click to remove this power connection",
+	"{gross} erzeugt": "{gross} generated",
+	"(diese Seite)": "(this page)"
 }
