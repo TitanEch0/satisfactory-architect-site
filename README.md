@@ -118,7 +118,7 @@ Site side:
   "Entscheiden" picks the most votes (tie: earliest entry), features it and notifies all entrants (`challenge`).
 - **Two-factor login** (TOTP, RFC 6238): secret AES-256-GCM-encrypted with `data/app.key` (created on first use, 0600), 10 hashed
   recovery codes, replay protection (`totp_last_step`). Login returns `{two_factor, ticket}` (5 min) → `POST /api/auth/2fa`.
-  A password reset does not log in when 2FA is on. The setup shows the key + an `otpauth://` link (no QR code yet: needs a library).
+  A password reset does not log in when 2FA is on. The setup shows a QR code (npm `qrcode-generator` 2.0.4, MIT, drawn as SVG in `TwoFactorSettings.svelte`), the key and an `otpauth://` link.
 - **Admin statistics** (`/api/admin/stats`, tab "Statistik"): 12 weekly series; sessions from the collab server's `/internal/stats`.
 
 ## Previews, products, link previews

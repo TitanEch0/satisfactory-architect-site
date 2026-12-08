@@ -3,6 +3,7 @@
 	import { api } from "./api";
 	import { session } from "./session.svelte";
 	import { t } from "./i18n.svelte";
+	import qrcode from "qrcode-generator";
 
 	let setup: { secret: string; uri: string } | null = $state(null);
 	let code = $state("");
@@ -48,6 +49,23 @@
 		recovery = null;
 	});
 
+	// QR code of the otpauth:// link (error correction M, automatic size); drawn as an SVG path, 4 modules quiet zone
+	const qr = $derived.by(() => {
+		const s = setup as { uri: string } | null;
+		if (!s) return null;
+		const code = qrcode(0, "M");
+		code.addData(s.uri);
+		code.make();
+		const n = code.getModuleCount();
+		let d = "";
+		for (let r = 0; r < n; r++) {
+			for (let c = 0; c < n; c++) {
+				if (code.isDark(r, c)) d += `M${c + 4},${r + 4}h1v1h-1z`;
+			}
+		}
+		return { size: n + 8, d };
+	});
+
 	async function copySecret() {
 		try {
 			await navigator.clipboard.writeText(setup?.secret ?? "");
@@ -79,9 +97,14 @@
 			<div class="c-actions"><button class="c-btn danger" disabled={busy}>{t("Ausschalten")}</button></div>
 		</form>
 	{:else if setup}
-		<ol class="steps">
-			<li>{t("Öffne deine Authenticator-App (z. B. Aegis, Google Authenticator, Microsoft Authenticator, 1Password) und füge ein Konto mit diesem Schlüssel hinzu:")}</li>
-		</ol>
+		<p>{t("Scanne den QR-Code mit deiner Authenticator-App (z. B. Aegis, Google Authenticator, Microsoft Authenticator, 1Password):")}</p>
+		{#if qr}
+			<svg class="qr" viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label={t("QR-Code für die Authenticator-App")} shape-rendering="crispEdges">
+				<rect width={qr.size} height={qr.size} fill="#ffffff" />
+				<path d={qr.d} fill="#000000" />
+			</svg>
+		{/if}
+		<p class="c-hint">{t("Oder füge das Konto mit diesem Schlüssel von Hand hinzu:")}</p>
 		<div class="secret">
 			<code>{grouped}</code>
 			<button class="c-btn small" type="button" onclick={copySecret}>{t("Kopieren")}</button>
@@ -104,6 +127,13 @@
 </div>
 
 <style lang="scss">
+	.qr {
+		display: block;
+		width: 200px;
+		height: 200px;
+		margin: 8px 0 12px;
+		border-radius: 6px;
+	}
 	.secret {
 		display: flex;
 		align-items: center;

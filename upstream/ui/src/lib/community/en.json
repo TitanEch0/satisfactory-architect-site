@@ -756,6 +756,8 @@
 	"Ähnliche Factories": "Similar factories",
 	"Öffentlich geteilt": "Shared publicly",
 	"Öffentliche Seite": "Public page",
-	"Öffne deine Authenticator-App (z. B. Aegis, Google Authenticator, Microsoft Authenticator, 1Password) und füge ein Konto mit diesem Schlüssel hinzu:": "Open your authenticator app (e.g. Aegis, Google Authenticator, Microsoft Authenticator, 1Password) and add an account with this key:",
-	"ändern": "change"
+	"ändern": "change",
+	"Scanne den QR-Code mit deiner Authenticator-App (z. B. Aegis, Google Authenticator, Microsoft Authenticator, 1Password):": "Scan the QR code with your authenticator app (e.g. Aegis, Google Authenticator, Microsoft Authenticator, 1Password):",
+	"QR-Code für die Authenticator-App": "QR code for the authenticator app",
+	"Oder füge das Konto mit diesem Schlüssel von Hand hinzu:": "Or add the account by hand with this key:"
 }
