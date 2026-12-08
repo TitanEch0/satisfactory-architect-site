@@ -13,6 +13,8 @@ import { StateMachine } from "./StateMachine.svelte.js";
 import { CompressionService } from "../../../../server/shared/CompressionService";
 import { ZstdCompressionProvider } from "./ZstdCompressionProvider";
 import type { AppStateJson } from "../../../../server/shared/types_serialization";
+import { defaultCollabServerUrl } from "$lib/community/features";
+import { collabAuth } from "$lib/community/collab.svelte";
 
 export enum ServerConnectionState {
 	Disconnected = "Disconnected",
@@ -97,8 +99,9 @@ export class ServerConnection {
 			() => this._ownUserId!,
 		);
 
-		if (browser && !location.origin.includes("localhost:")) {
-			this._serverUrl = location.origin.replace(/^http/, "ws") + "/ws";
+		if (browser) {
+			// example.com: our own collaboration server (satisfactory/collab) instead of <origin>/ws
+			this._serverUrl = defaultCollabServerUrl;
 		}
 
 	}
@@ -135,7 +138,7 @@ export class ServerConnection {
 		this.isExpectedDisconnect = false;
 
 		this.wsCompressionMiddleware.reset();
-		this.ws = new WebSocket(this._serverUrl);
+		this.ws = new WebSocket(this._serverUrl, collabAuth.protocols(this._serverUrl));
 		this.ws.binaryType = "arraybuffer";
 		this.ws.onopen = () => this.ws?.send(this.wsCompressionMiddleware.sendInit());
 		this.ws.onmessage = (event) => this.onWsMessage(event);

@@ -5,6 +5,7 @@
     import type { Id } from "$lib/datamodel/IdGen.svelte";
 	import PresetSvg from "../icons/PresetSvg.svelte";
 	import PageButton from "./PageButton.svelte";
+	import CommunityBarLinks from "$lib/community/CommunityBarLinks.svelte";
 
 	interface Props {
 		appState: AppState;
@@ -239,7 +240,8 @@
 			<PresetSvg name="add" size={26} color="currentColor" />
 		</button>
 		<div class="spacer"></div>
-		<a href="https://github.com/ArthurHeitmann/satisfactory-architect" target="_blank">
+		<CommunityBarLinks />
+		<a href="https://github.com/ArthurHeitmann/satisfactory-architect" target="_blank" title="Original-Projekt auf GitHub">
 			<PresetSvg name="github" size={24} color="currentColor" />
 		</a>
 	{/if}

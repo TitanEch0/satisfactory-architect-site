@@ -1,0 +1,160 @@
+<script lang="ts">
+	import { i18n } from "$lib/community/i18n.svelte";
+</script>
+
+<svelte:head>
+	<title>{i18n.lang === "en" ? "Privacy" : "Datenschutz"} · Satisfactory Architect</title>
+</svelte:head>
+
+{#if i18n.lang === "en"}
+<article class="text">
+	<h1>Privacy notice</h1>
+	<p class="c-muted">The German version of this notice is the legally binding one.</p>
+	<p>
+		This notice supplements the <a href="https://example.com/impressum/" target="_blank" rel="noopener">privacy policy in the legal notice of example.com</a>,
+		where you also find the controller and your rights (access, rectification, erasure, restriction, objection, data portability, complaint to a supervisory authority).
+		It applies to satisfactory.example.com.
+	</p>
+
+	<h2>Editor without an account</h2>
+	<p>
+		The editor stores your workspace and settings (e.g. light/dark theme, language) only locally in your browser (localStorage).
+		This data is not sent to us unless you save it to your profile yourself.
+	</p>
+
+	<h2>Account</h2>
+	<p>
+		When you create an account we store your username, e-mail address, a hashed password (we never know the password itself),
+		an optional profile text and the times of registration, e-mail confirmation and last login.
+		The legal basis is the performance of the user agreement (Art. 6(1)(b) GDPR).
+		Your username and profile text are public, your e-mail address is not. It is only used for confirmation, password resets and notices about your account.
+	</p>
+	<p>
+		For logging in we set a technically necessary cookie (<code>sa_session</code>, valid for 30 days) that contains only a random session ID.
+		There are no tracking or advertising cookies and no analytics services.
+	</p>
+
+	<h2>Factories</h2>
+	<p>
+		Saved factories (planning data, title, description, map, mod list) are stored on our server. Only you can see private factories
+		(and administrators as part of moderation). Factories shared by link can be opened by anyone who has the link. Public factories are visible to everyone,
+		including your username, can be downloaded, copied and rated. Ratings are stored with your account; other users only see the average.
+		Logged-in users can report factories; reports are only visible to the moderation team.
+	</p>
+
+	<h2>Multi-user collaboration</h2>
+	<p>
+		Shared sessions run on our own server (collab.example.com) and are only available to logged-in users. For a session we process the
+		workspace data of the room, your username, a random session ID and your cursor position, which the other participants see live.
+		The room state is stored so that participants can rejoin; inactive rooms can be deleted after some time. The room ID works like a
+		password: anyone logged in who has it (e.g. via an invite link) can join the room.
+	</p>
+
+	<h2>Server logs and abuse protection</h2>
+	<p>
+		When you visit the site, the web server processes technically necessary data (including IP address, time, requested address, browser identifier)
+		in server logs, see the privacy policy of example.com. To prevent abuse (e.g. too many login attempts) we briefly store the IP address
+		for logins, registrations and similar actions and delete it after 24 hours at the latest (Art. 6(1)(f) GDPR).
+	</p>
+
+	<h2>Mods from ficsit.app</h2>
+	<p>
+		The mod search queries the public interface of <a href="https://ficsit.app" target="_blank" rel="noopener noreferrer">ficsit.app</a> through our server;
+		your IP address is not sent to ficsit.app. Mod logos, however, are loaded directly from <code>storage.ficsit.app</code>,
+		which therefore receives your IP address. Links to mod pages lead to ficsit.app.
+	</p>
+
+	<h2>Fonts</h2>
+	<p>The font is served from this server; no fonts are loaded from third parties.</p>
+
+	<h2>Deletion</h2>
+	<p>
+		You can delete single factories at any time and delete your account yourself under "My factories → Settings". Your account
+		and all your factories and ratings are removed immediately; they may remain in server backups until those expire.
+	</p>
+</article>
+{:else}
+<article class="text">
+	<h1>Datenschutzhinweise</h1>
+	<p>
+		Diese Hinweise ergänzen die <a href="https://example.com/impressum/" target="_blank" rel="noopener">Datenschutzerklärung im Impressum von example.com</a>,
+		dort findest du auch den Verantwortlichen und deine Rechte (Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch, Datenübertragbarkeit, Beschwerde bei einer Aufsichtsbehörde).
+		Sie gelten für satisfactory.example.com.
+	</p>
+
+	<h2>Editor ohne Konto</h2>
+	<p>
+		Der Editor speichert deinen Arbeitsbereich und Einstellungen (z. B. Hell/Dunkel, Sprache) nur lokal im Speicher deines Browsers (localStorage).
+		Diese Daten werden nicht an uns übertragen, solange du sie nicht selbst in deinem Profil speicherst.
+	</p>
+
+	<h2>Konto</h2>
+	<p>
+		Wenn du ein Konto erstellst, speichern wir Benutzername, E-Mail-Adresse, ein gehashtes Passwort (das Passwort selbst kennen wir nicht),
+		einen optionalen Profiltext sowie Zeitpunkte von Registrierung, E-Mail-Bestätigung und letzter Anmeldung.
+		Rechtsgrundlage ist die Erfüllung des Nutzungsverhältnisses (Art. 6 Abs. 1 lit. b DSGVO).
+		Benutzername und Profiltext sind öffentlich sichtbar, die E-Mail-Adresse nicht. Sie wird nur für die Bestätigung, das Zurücksetzen des Passworts und
+		Hinweise zu deinem Konto verwendet.
+	</p>
+	<p>
+		Für die Anmeldung setzen wir ein technisch notwendiges Cookie (<code>sa_session</code>, 30 Tage gültig), das nur eine zufällige Sitzungskennung enthält.
+		Es gibt keine Tracking- oder Werbe-Cookies und keine Analyse-Dienste.
+	</p>
+
+	<h2>Factories</h2>
+	<p>
+		Gespeicherte Factories (Planungsdaten, Titel, Beschreibung, Karte, Mod-Liste) liegen auf unserem Server. Private Factories sieht nur du
+		(und Administratoren im Rahmen der Moderation). Per Link geteilte Factories kann jeder öffnen, der den Link hat. Öffentliche Factories sind für alle sichtbar, inklusive deines Benutzernamens, und können
+		heruntergeladen, kopiert und bewertet werden. Bewertungen werden mit deinem Konto gespeichert; andere sehen nur den Durchschnitt. Zur Moderation können angemeldete Nutzer Factories melden; Meldungen sind nur für Administratoren sichtbar.
+	</p>
+
+	<h2>Gemeinsam bearbeiten (Multi-User)</h2>
+	<p>
+		Gemeinsame Sitzungen laufen über unseren eigenen Server (collab.example.com) und stehen nur angemeldeten Nutzern zur Verfügung. Dabei
+		verarbeiten wir die Arbeitsbereich-Daten des Raums, deinen Benutzernamen, eine zufällige Sitzungskennung und deine Mausposition, die die
+		anderen Teilnehmer live sehen. Der Raumzustand wird gespeichert, damit Teilnehmer wieder beitreten können; inaktive Räume können nach
+		einiger Zeit gelöscht werden. Die Raum-ID wirkt wie ein Passwort: Wer sie hat (z. B. über einen Einladungslink) und angemeldet ist, kann beitreten.
+	</p>
+
+	<h2>Server-Logs und Schutz vor Missbrauch</h2>
+	<p>
+		Beim Aufruf der Seite verarbeitet der Webserver technisch notwendige Daten (u. a. IP-Adresse, Zeitpunkt, abgerufene Adresse, Browser-Kennung)
+		in Server-Logs, siehe Datenschutzerklärung von example.com. Zum Schutz vor Missbrauch (z. B. zu viele Anmeldeversuche) speichern wir die IP-Adresse
+		bei Anmeldung, Registrierung und ähnlichen Aktionen kurzzeitig und löschen sie spätestens nach 24 Stunden (Art. 6 Abs. 1 lit. f DSGVO).
+	</p>
+
+	<h2>Mods von ficsit.app</h2>
+	<p>
+		Die Mod-Suche fragt die öffentliche Schnittstelle von <a href="https://ficsit.app" target="_blank" rel="noopener noreferrer">ficsit.app</a> über unseren Server ab;
+		dabei wird deine IP-Adresse nicht an ficsit.app übermittelt. Die Mod-Logos werden jedoch direkt von <code>storage.ficsit.app</code> geladen,
+		wodurch dieser Dienst deine IP-Adresse erhält. Links zu Mod-Seiten führen zu ficsit.app.
+	</p>
+
+	<h2>Schriftarten</h2>
+	<p>Die verwendete Schriftart wird von diesem Server ausgeliefert, es werden keine Schriftarten von Drittanbietern geladen.</p>
+
+	<h2>Löschung</h2>
+	<p>
+		Du kannst einzelne Factories jederzeit löschen und dein Konto unter „Meine Factories → Einstellungen“ selbst löschen. Dabei werden dein Konto
+		und alle deine Factories und Bewertungen sofort entfernt; in Server-Backups können sie noch bis zu deren Ablauf enthalten sein.
+	</p>
+</article>
+{/if}
+
+<style>
+	.text {
+		max-width: 780px;
+		line-height: 1.65;
+	}
+	h2 {
+		margin-top: 22px;
+		font-size: 1.15em !important;
+	}
+	p {
+		margin-bottom: 10px;
+	}
+	code {
+		font-family: monospace;
+		font-size: 0.95em;
+	}
+</style>

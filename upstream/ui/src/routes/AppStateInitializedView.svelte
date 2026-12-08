@@ -6,9 +6,10 @@
 	import { trackStateChanges } from "$lib/datamodel/globals.svelte";
 	import { writeToLocalStorage } from "$lib/localStorageState.svelte";
 	import { Debouncer } from "$lib/utilties";
-	import { setContext } from "svelte";
+	import { onDestroy, setContext } from "svelte";
 	import PageView from "$lib/components/PageView/PageView.svelte";
 	import PagesBar from "$lib/components/PagesBar/PagesBar.svelte";
+	import EditorCommunity from "$lib/community/EditorCommunity.svelte";
 
 	interface Props {
 		app: AppState;
@@ -60,6 +61,10 @@
 		debouncedSave.call(json);
 	});
 
+	onDestroy(() => {
+		if (browser) onBeforeUnload();
+	});
+
 	function onBeforeUnload() {
 		const json = app.toJSON({ forceToJson: true });
 		app.saveToLocalStorage(json);
@@ -82,6 +87,7 @@
 	</div>
 	<PagesBar appState={app} />
 </div>
+<EditorCommunity {app} {eventStream} />
 
 <style lang="scss">
 	.home {

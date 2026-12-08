@@ -1,0 +1,70 @@
+import { browser } from "$app/environment";
+import { api, type Permission, type User } from "./api";
+import { i18n, type Lang } from "./i18n.svelte";
+import { LocalStorageState } from "$lib/localStorageState.svelte";
+
+/** Logged-in user and site settings, shared by the editor and the community pages. */
+class Session {
+	user: User | null = $state(null);
+	maps: Record<string, string> = $state({});
+	registrationOpen = $state(true);
+	/** WebSocket URL of our collaboration server, null when the feature is not set up */
+	collabUrl: string | null = $state(null);
+	loaded = $state(false);
+	private pending: Promise<void> | null = null;
+
+	load(force = false): Promise<void> {
+		if (!browser) return Promise.resolve();
+		if (this.pending && !force) return this.pending;
+		this.pending = api.me()
+			.then((res) => {
+				this.user = res.user;
+				this.maps = res.maps;
+				this.registrationOpen = res.registration_open;
+				this.collabUrl = res.collab_url ?? null;
+			})
+			.catch((e) => {
+				console.error("Could not load session", e);
+			})
+			.finally(() => {
+				this.loaded = true;
+			});
+		return this.pending;
+	}
+
+	/** switch language; the page reloads so that server-side labels (maps, permissions) come in the new language too */
+	setLang(lang: Lang) {
+		i18n.set(lang);
+		location.reload();
+	}
+
+	can(permission: Permission): boolean {
+		return this.user?.permissions?.includes(permission) ?? false;
+	}
+
+	async logout(): Promise<void> {
+		try {
+			await api.logout();
+		} finally {
+			this.user = null;
+			linkedFactory.value = null;
+		}
+	}
+}
+
+export const session = new Session();
+
+/** The saved factory the editor's workspace belongs to (so "Speichern" updates it). */
+export interface LinkedFactory {
+	id: string;
+	title: string;
+	userId: number;
+}
+export const linkedFactory = new LocalStorageState<LinkedFactory | null>("community-linked-factory", null);
+
+/** Safe local redirect target from ?next= (only same-site paths). */
+export function nextPath(fallback = "/konto"): string {
+	if (!browser) return fallback;
+	const next = new URLSearchParams(location.search).get("next");
+	return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
+}

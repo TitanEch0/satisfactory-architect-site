@@ -13,6 +13,11 @@
 	import type { AppState } from "$lib/datamodel/AppState.svelte";
 	import { changelog } from "$lib/datamodel/constants";
 	import { checkDataModelConsistency, repairDataModelConsistency } from "$lib/datamodel/consistencyTools";
+	import { editorUi } from "$lib/community/editorUi.svelte";
+	import { linkedFactory, session } from "$lib/community/session.svelte";
+	import type { ContextMenuItem } from "$lib/EventStream.svelte";
+	import { collabAuth } from "$lib/community/collab.svelte";
+	import { i18n, t } from "$lib/community/i18n.svelte";
 
 	interface Props {
 		page: GraphPage;
@@ -257,12 +262,57 @@
 		return { powerConsumed, powerProduced };
 	});
 
+	/** Full page load, so the editor saves its state and starts fresh when coming back */
+	function goTo(path: string) {
+		location.href = path;
+	}
+
+	function communityMenuItems(): ContextMenuItem[] {
+		const user = session.user;
+		const link = linkedFactory.value;
+		const items: ContextMenuItem[] = [];
+		if (user) {
+			if (editorUi.canQuickSave && link) {
+				items.push({ label: t("Speichern: „{title}“", { title: link.title.length > 28 ? link.title.slice(0, 27) + "…" : link.title }), hint: t("Strg+S"), icon: "cloud", onClick: () => editorUi.quickSave(appState) });
+				items.push({ label: t("Speichern unter / Details…"), icon: "edit", onClick: () => editorUi.dialog = "save" });
+			} else {
+				items.push({ label: t("In Profil speichern…"), hint: t("Strg+S"), icon: "cloud", onClick: () => editorUi.dialog = "save" });
+			}
+			items.push({ label: t("Factory teilen…"), icon: "export", onClick: () => editorUi.dialog = "share" });
+			items.push({ label: t("Meine Factories ({name})", { name: user.username }), icon: "load", onClick: () => goTo("/konto") });
+		} else {
+			items.push({ label: t("Anmelden / Registrieren"), icon: "cloud", onClick: () => goTo("/anmelden?next=%2F") });
+		}
+		items.push({ label: t("Community-Factories"), icon: "import", onClick: () => goTo("/factories") });
+		if (user?.is_admin) {
+			items.push({ label: t("Admin-Übersicht"), icon: "debug", onClick: () => goTo("/admin") });
+		}
+		items.push({ label: i18n.lang === "de" ? "Sprache: Deutsch → English" : "Language: English → Deutsch", icon: "refresh", onClick: () => session.setLang(i18n.lang === "de" ? "en" : "de") });
+		return items;
+	}
+
+	/** the collaboration server only accepts logged-in users: fetch the access token before the dialog connects */
+	async function openCollaboration() {
+		if (!session.user) {
+			editorUi.toast(t("Melde dich an, um gemeinsam mit anderen zu planen."), "info", 5000);
+			setTimeout(() => goTo("/anmelden?next=%2F"), 1200);
+			return;
+		}
+		try {
+			await collabAuth.ensureToken();
+			eventStream.emit({ type: "showConnectionOverlay" });
+		} catch (e: any) {
+			editorUi.toast(e?.message ?? t("Die Zusammenarbeit ist gerade nicht verfügbar."), "error", 6000);
+		}
+	}
+
 	function showMenu() {
 		eventStream.emit({
 			type: "showContextMenu",
 			x: 0,
 			y: 30,
 			items: [
+				...communityMenuItems(),
 				{
 					label: "Save All Pages",
 					icon: "save-as",
@@ -283,11 +333,11 @@
 					icon: "import",
 					onClick: importFile,
 				},
-				{
-					label: "Multi-User Collaboration",
-					icon: "refresh",
-					onClick: () => eventStream.emit({ type: "showConnectionOverlay" }),
-				},
+				...(collabAuth.available ? [{
+					label: t("Gemeinsam bearbeiten (Multi-User)"),
+					icon: "refresh" as const,
+					onClick: openCollaboration,
+				}] : []),
 				{
 					label: darkTheme.value ? "Use Light Theme" : "Use Dark Theme",
 					icon: darkTheme.value ? "light-theme" : "dark-theme",
@@ -369,6 +419,8 @@
 			return;
 		}
 		appState.replaceFromJSON(jsonData);
+		// the workspace no longer belongs to the saved factory
+		linkedFactory.value = null;
 	}
 
 	async function importFile() {

@@ -8,6 +8,8 @@
 	import { fade } from "svelte/transition";
 	import { globals } from "$lib/datamodel/globals.svelte";
 	import PresetSvg from "$lib/components/icons/PresetSvg.svelte";
+	import { t } from "$lib/community/i18n.svelte";
+	import { collabAuth } from "$lib/community/collab.svelte";
 
 	interface Props {
 		event: ShowConnectionOverlayEvent;
@@ -38,7 +40,9 @@
 	const recentRoomsSorted = $derived([...recentRoomsStore.value].sort((a, b) => b.lastJoined - a.lastJoined));
 
 	// Form state
-	let roomIdInput = $state("");
+	let roomIdInput = $state(collabAuth.inviteRoomId ?? "");
+	collabAuth.inviteRoomId = null;
+	let inviteCopied = $state(false);
 	let newRoomName = $state("");
 	let serverUrlInput = $state(lastServerUrlStore.value);
 
@@ -225,6 +229,14 @@
 		}
 	}
 
+	function handleCopyInviteLink() {
+		if (serverConnection.roomId) {
+			copyText(collabAuth.inviteLink(serverConnection.roomId));
+			inviteCopied = true;
+			setTimeout(() => (inviteCopied = false), 2000);
+		}
+	}
+
 	function openServerSettings() {
 		serverUrlInput = serverConnection.serverUrl || lastServerUrlStore.value;
 		showServerSettings = true;
@@ -275,7 +287,7 @@
 		{@const isLoading = currentView === "joining" || currentView === "loading"}
 		<!-- Join/Create Room Views -->
 		<div class="overlay-header">
-			<h2>New Collaboration Session</h2>
+			<h2>{t("Neue gemeinsame Sitzung")}</h2>
 			<button class="close-btn" onclick={onclose}>✕</button>
 		</div>
 
@@ -291,14 +303,14 @@
 				class:active={activeTab === "join"}
 				onclick={() => activeTab = "join"}
 			>
-				Join Room
+				{t("Raum beitreten")}
 			</button>
 			<button 
 				class="tab" 
 				class:active={activeTab === "create"}
 				onclick={() => activeTab = "create"}
 			>
-				Create New Room
+				{t("Neuen Raum erstellen")}
 			</button>
 		</div>
 
@@ -309,7 +321,7 @@
 					<input 
 						type="text" 
 						bind:value={roomIdInput}
-						placeholder="Paste Session ID..."
+						placeholder={t("Sitzungs-ID einfügen…")}
 						disabled={isLoading}
 					/>
 				</div>
@@ -319,15 +331,15 @@
 					disabled={!roomIdInput.trim() || isLoading}
 				>
 					{#if currentView === "joining"}
-						Joining...
+						{t("Trete bei…")}
 					{:else}
-						Join Session
+						{t("Sitzung beitreten")}
 					{/if}
 				</button>
 				<p class="warning-text">
-					Warning: Joining a room will overwrite any unsaved local changes.
+					{t("Achtung: Beim Beitreten werden ungespeicherte lokale Änderungen überschrieben.")}
 					<br>
-					Old inactive rooms might be deleted by the server after some time.
+					{t("Länger inaktive Räume kann der Server nach einiger Zeit löschen.")}
 				</p>
 				{#if serverConnection.lastError}
 					<p class="error-text">{serverConnection.lastError}</p>
@@ -337,7 +349,7 @@
 					<div class="divider"></div>
 					<div class="recent-rooms">
 						<div class="recent-header">
-							<h3>Recent Sessions</h3>
+							<h3>{t("Letzte Sitzungen")}</h3>
 						</div>
 						<div class="room-list scrollbar-thin">
 							{#each recentRoomsSorted as room}
@@ -348,7 +360,7 @@
 										onclick={() => handleJoinRecentRoom(room)}
 										disabled={isLoading}
 									>
-										<span class="room-name">{room.name || "Unnamed Room"}</span>
+										<span class="room-name">{room.name || t("Unbenannter Raum")}</span>
 										<span class="room-id">{room.roomId}</span>
 									</button>
 									<button 
@@ -356,7 +368,7 @@
 										class:confirm={isDeleting}
 										onclick={(e) => handleDeleteClick(room, e)}
 										disabled={isLoading}
-										title={isDeleting ? "Confirm delete" : "Delete"}
+										title={isDeleting ? t("Löschen bestätigen") : t("Löschen")}
 									>
 									<PresetSvg name={isDeleting ? "check" : "delete"} size={14} color="currentColor" />
 									</button>
@@ -370,7 +382,7 @@
 			<!-- Create Room Tab -->
 			<div class="overlay-content">
 				<div class="field">
-					<label for="new-room-name">Room Name (Optional)</label>
+					<label for="new-room-name">{t("Raumname (optional)")}</label>
 					<input 
 						id="new-room-name"
 						type="text" 
@@ -384,9 +396,9 @@
 					disabled={isLoading}
 				>
 					{#if isLoading}
-						Creating...
+						{t("Erstelle…")}
 					{:else}
-						Create
+						{t("Erstellen")}
 					{/if}
 				</button>
 			</div>
@@ -394,30 +406,30 @@
 
 		<div class="overlay-footer">
 			<button class="link-btn" onclick={openServerSettings}>
-				Advanced: Server Settings
+				{t("Erweitert: Server-Einstellungen")}
 			</button>
 		</div>
 
 	{:else if currentView === "current-session"}
 		<!-- Current Session View -->
 		<div class="overlay-header">
-			<h2>Active Session</h2>
+			<h2>{t("Aktive Sitzung")}</h2>
 			<button class="close-btn" onclick={onclose}>✕</button>
 		</div>
 
 		<div class="overlay-content">
 			<div class="field">
-				<label for="room-name">Room Name</label>
+				<label for="room-name">{t("Raumname")}</label>
 				<input 
 					id="room-name"
 					type="text" 
 					bind:value={appState.name}
-					placeholder="Unnamed Room"
+					placeholder={t("Unbenannter Raum")}
 				/>
 			</div>
 
 			<div class="field">
-				<label for="session-id">Shareable Session ID</label>
+				<label for="session-id">{t("Sitzungs-ID zum Teilen")}</label>
 				<div class="copy-field">
 					<input 
 						id="session-id"
@@ -426,9 +438,16 @@
 						value={serverConnection.roomId ?? ""}
 					/>
 					<button class="btn secondary" onclick={handleCopyRoomId}>
-						Copy
+						{t("Kopieren")}
 					</button>
 				</div>
+			</div>
+
+			<div class="field">
+				<button class="btn secondary" onclick={handleCopyInviteLink}>
+					{inviteCopied ? t("Einladungslink kopiert ✓") : t("Einladungslink kopieren")}
+				</button>
+				<p class="warning-text">{t("Eingeladene müssen auf dieser Seite angemeldet sein, um beizutreten.")}</p>
 			</div>
 
 			<div class="checkbox-field">
@@ -437,36 +456,36 @@
 						type="checkbox" 
 						bind:checked={globals.showOtherCursors}
 					/>
-					Show users cursors
+					{t("Mauszeiger der anderen anzeigen")}
 				</label>
 			</div>
 
 			<div class="divider"></div>
 
 			<button class="btn danger" onclick={handleLeaveRoom}>
-				Leave Session
+				{t("Sitzung verlassen")}
 			</button>
 		</div>
 
 	{:else if currentView === "connection-error"}
 		<!-- Connection Error View -->
 		<div class="overlay-header">
-			<h2>Connection Issue</h2>
+			<h2>{t("Verbindungsproblem")}</h2>
 			<button class="close-btn" onclick={onclose}>✕</button>
 		</div>
 
 		<div class="overlay-content centered">
 			<PresetSvg name="warning" size={50} color={"var(--warning-color)"} />
-			<h3>Could not connect to server.</h3>
+			<h3>{t("Keine Verbindung zum Server möglich.")}</h3>
 			<p class="subtitle">
-				{serverConnection.lastError || "Please check your internet connection."}
+				{serverConnection.lastError || t("Bitte prüfe deine Internetverbindung.")}
 			</p>
 			<div class="button-stack">
 				<button class="btn primary" onclick={handleTryAgain}>
-					Try Again
+					{t("Erneut versuchen")}
 				</button>
 				<button class="btn secondary" onclick={openServerSettings}>
-					Change Server Settings
+					{t("Server-Einstellungen ändern")}
 				</button>
 			</div>
 		</div>
@@ -474,13 +493,13 @@
 	{:else if currentView === "server-settings"}
 		<!-- Server Settings View -->
 		<div class="overlay-header">
-			<h2>Server Settings</h2>
+			<h2>{t("Server-Einstellungen")}</h2>
 			<button class="close-btn" onclick={onclose}>✕</button>
 		</div>
 
 		<div class="overlay-content">
 			<div class="field">
-				<label for="server-url">Server URL</label>
+				<label for="server-url">{t("Server-URL")}</label>
 				<input 
 					id="server-url"
 					type="text" 
@@ -490,9 +509,9 @@
 			</div>
 
 			<div class="status-row">
-				<span>Status:</span>
+				<span>{t("Status")}:</span>
 				<span class="status-text">
-					{serverConnection.state === ServerConnectionState.Disconnected ? "Disconnected" : "Connected"}
+					{serverConnection.state === ServerConnectionState.Disconnected ? t("Getrennt") : t("Verbunden")}
 				</span>
 			</div>
 
@@ -501,10 +520,10 @@
 					class="btn primary" onclick={handleServerSettingsSave}
 					disabled={serverConnection.state !== ServerConnectionState.Disconnected && serverConnection.serverUrl === serverUrlInput}
 				>
-					Connect
+					{t("Verbinden")}
 				</button>
 				<button class="btn secondary" onclick={closeServerSettings}>
-					Cancel
+					{t("Abbrechen")}
 				</button>
 			</div>
 		</div>

@@ -13,7 +13,8 @@
 		"test": "vitest run --config ./vitest.config.js",
 		"e2e": "playwright test",
 		"e2e:headed": "playwright test --headed",
-		"preprocess-docs-json": "tsx scripts/preprocess-docs-json.ts"
+		"preprocess-docs-json": "tsx scripts/preprocess-docs-json.ts",
+		"check-i18n": "node scripts/check-i18n.mjs"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.58.2",

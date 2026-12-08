@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ServerConnectionState } from "$lib/sync/ServerConnection.svelte";
+	import { t } from "$lib/community/i18n.svelte";
 	import type { ShowReconnectOverlayEvent } from "$lib/EventStream.svelte";
 	import { getContext } from "svelte";
 	import type { AppState } from "$lib/datamodel/AppState.svelte";
@@ -38,7 +39,7 @@
 
 	const errorMessage: string | null = $derived.by(() => {
 		if (overlayState === "error") {
-			return serverConnection.lastError ?? "Connection failed. Please try again.";
+			return serverConnection.lastError ?? t("Verbindung fehlgeschlagen. Bitte versuche es erneut.");
 		}
 		if (overlayState === "idle") {
 			return event.errorMessage;
@@ -78,29 +79,29 @@
 <div class="overlay-background" onclick={onclose}></div>
 <div class="overlay-container" transition:fade={{ duration: 100 }}>
 	<div class="overlay-header">
-		<h2>Connection Lost</h2>
+		<h2>{t("Verbindung verloren")}</h2>
 		<button class="close-btn" onclick={onclose}>✕</button>
 	</div>
 
 	<div class="overlay-content centered">
 		{#if overlayState === "idle" || overlayState === "error"}
 			<PresetSvg name="warning" size={50} color={"var(--warning-color)"} />
-			<h3>{overlayState === "idle" ? "Disconnected from server" : "Reconnection failed"}</h3>
+			<h3>{overlayState === "idle" ? t("Vom Server getrennt") : t("Wiederverbindung fehlgeschlagen")}</h3>
 			<p class="subtitle">
-				{errorMessage ?? "The connection to the server was lost unexpectedly."}
+				{errorMessage ?? t("Die Verbindung zum Server wurde unerwartet unterbrochen.")}
 			</p>
 			<button class="btn primary" onclick={handleReconnect}>
-				{overlayState === "idle" ? "Reconnect" : "Try Again"}
+				{overlayState === "idle" ? t("Neu verbinden") : t("Erneut versuchen")}
 			</button>
 
 		{:else if overlayState === "connecting"}
 			<div class="spinner"></div>
-			<h3>Reconnecting...</h3>
-			<p class="subtitle">Attempting to rejoin the session.</p>
+			<h3>{t("Verbinde neu…")}</h3>
+			<p class="subtitle">{t("Versuche, der Sitzung wieder beizutreten.")}</p>
 
 		{:else if overlayState === "success"}
 			<PresetSvg name="check" size={50} color={"var(--success-color)"} />
-			<h3>Reconnected!</h3>
+			<h3>{t("Wieder verbunden!")}</h3>
 		{/if}
 	</div>
 </div>

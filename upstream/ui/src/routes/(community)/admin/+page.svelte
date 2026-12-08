@@ -1,0 +1,625 @@
+<script lang="ts">
+	import { goto } from "$app/navigation";
+	import { api, formatDate, type AdminReport, type AdminUser, type FactoryMeta, type Permission, type Role } from "$lib/community/api";
+	import { session } from "$lib/community/session.svelte";
+	import { onMount } from "svelte";
+	import { t, tn } from "$lib/community/i18n.svelte";
+
+	type Tab = "overview" | "factories" | "reports" | "users" | "roles";
+
+	// each tab needs one of these permissions
+	const tabPerms: Record<Tab, Permission[]> = {
+		overview: ["log.view"],
+		factories: ["factories.remove", "factories.delete", "factories.view_private"],
+		reports: ["reports.manage"],
+		users: ["users.view", "users.ban", "roles.manage"],
+		roles: ["roles.manage"],
+	};
+	const tabLabels = $derived<Record<Tab, string>>({ overview: t("Übersicht"), factories: t("Factories"), reports: t("Meldungen"), users: t("Nutzer"), roles: t("Rollen & Rechte") });
+	const allowedTabs = $derived((Object.keys(tabPerms) as Tab[]).filter((t) => tabPerms[t].some((p) => session.can(p))));
+	let tab: Tab = $state("overview");
+	let error = $state("");
+	let notice = $state("");
+	let busy = $state(false);
+
+	let stats: Record<string, number> = $state({});
+	let log: { action: string; target: string; detail: string; created_at: number; admin: string | null }[] = $state([]);
+
+	let fStatus = $state("public");
+	let fQuery = $state("");
+	let fPage = $state(1);
+	let factories: FactoryMeta[] = $state([]);
+	let fTotal = $state(0);
+	let fPages = $state(1);
+
+	let rStatus: "open" | "all" = $state("open");
+	let reports: AdminReport[] = $state([]);
+
+	let uQuery = $state("");
+	let users: AdminUser[] = $state([]);
+
+	let roles: Role[] = $state([]);
+	let permissionLabels: Record<string, string> = $state({});
+	let roleDraft: { id: number | null; name: string; permissions: Permission[] } | null = $state(null);
+
+	onMount(async () => {
+		await session.load();
+		if (!session.user) {
+			goto("/anmelden?next=%2Fadmin", { replaceState: true });
+			return;
+		}
+		if (allowedTabs.length > 0) open(allowedTabs[0]);
+	});
+
+	async function guarded(action: () => Promise<void>) {
+		busy = true;
+		error = "";
+		try {
+			await action();
+		} catch (e: any) {
+			error = e.message;
+		} finally {
+			busy = false;
+		}
+	}
+
+	const loadOverview = () => guarded(async () => {
+		const res = await api.admin.overview();
+		stats = res.stats;
+		log = res.log;
+	});
+
+	const loadFactories = () => guarded(async () => {
+		const res = await api.admin.factories({ status: fStatus, q: fQuery.trim(), page: fPage });
+		factories = res.factories;
+		fTotal = res.total;
+		fPages = res.pages;
+	});
+
+	const loadReports = () => guarded(async () => {
+		reports = (await api.admin.reports(rStatus)).reports;
+	});
+
+	const loadUsers = () => guarded(async () => {
+		users = (await api.admin.users(uQuery.trim())).users;
+		if (session.can("roles.manage") && roles.length === 0) {
+			const r = await api.admin.roles();
+			roles = r.roles;
+			permissionLabels = r.permissions;
+		}
+	});
+
+	const loadRoles = () => guarded(async () => {
+		const r = await api.admin.roles();
+		roles = r.roles;
+		permissionLabels = r.permissions;
+	});
+
+	const saveRole = () => guarded(async () => {
+		if (!roleDraft) return;
+		const name = roleDraft.name.trim();
+		if (roleDraft.id === null) {
+			await api.admin.createRole(name, roleDraft.permissions);
+			notice = t("Rolle „{name}“ angelegt.", { name });
+		} else {
+			await api.admin.updateRole(roleDraft.id, name, roleDraft.permissions);
+			notice = t("Rolle „{name}“ gespeichert.", { name });
+		}
+		roleDraft = null;
+		await session.load(true);   // own permissions may have changed
+		const r = await api.admin.roles();
+		roles = r.roles;
+	});
+
+	const deleteRole = (role: Role) => guarded(async () => {
+		if (!confirm(t("Rolle „{name}“ löschen?", { name: role.name }) + (role.members ? " " + t("{n} Nutzer verlieren damit ihre Rechte.", { n: role.members }) : ""))) return;
+		await api.admin.deleteRole(role.id);
+		notice = t("Rolle „{name}“ gelöscht.", { name: role.name });
+		const r = await api.admin.roles();
+		roles = r.roles;
+	});
+
+	const setRole = (u: AdminUser, value: string) => guarded(async () => {
+		const roleId = value === "" ? null : Number(value);
+		await api.admin.setUserRole(u.id, roleId);
+		notice = roleId === null ? t("{name}: Rolle entfernt.", { name: u.username }) : t("{name}: Rolle „{role}“ zugewiesen.", { name: u.username, role: roles.find((r) => r.id === roleId)?.name ?? "" });
+		users = (await api.admin.users(uQuery.trim())).users;
+	});
+
+	function togglePerm(p: Permission) {
+		if (!roleDraft) return;
+		roleDraft.permissions = roleDraft.permissions.includes(p) ? roleDraft.permissions.filter((x) => x !== p) : [...roleDraft.permissions, p];
+	}
+
+	/** what the current user may do with this account (mirrors the server rules) */
+	function canModerateUser(u: AdminUser): boolean {
+		if (u.id === session.user?.id || u.is_superadmin) return false;
+		return u.role_id === null || session.can("roles.manage");
+	}
+
+	function open(next: Tab) {
+		tab = next;
+		notice = "";
+		error = "";
+		if (next === "overview") loadOverview();
+		if (next === "factories") loadFactories();
+		if (next === "reports") loadReports();
+		if (next === "users") loadUsers();
+		if (next === "roles") loadRoles();
+	}
+
+	function reload() {
+		open(tab);
+	}
+
+	const removeFactory = (id: string, title: string) => guarded(async () => {
+		const reason = prompt(t("Grund für das Entfernen von „{title}“ (sieht der Ersteller):", { title }));
+		if (!reason?.trim()) return;
+		await api.admin.removeFactory(id, reason.trim());
+		notice = t("„{title}“ wurde entfernt.", { title });
+		reload();
+	});
+
+	const restoreFactory = (id: string, title: string) => guarded(async () => {
+		await api.admin.restoreFactory(id);
+		notice = t("„{title}“ wurde wiederhergestellt.", { title });
+		reload();
+	});
+
+	const deleteFactory = (id: string, title: string) => guarded(async () => {
+		if (!confirm(t("„{title}“ ENDGÜLTIG löschen? Auch der Ersteller verliert sie. Das kann nicht rückgängig gemacht werden.", { title }))) return;
+		await api.admin.deleteFactory(id);
+		notice = t("„{title}“ wurde gelöscht.", { title });
+		reload();
+	});
+
+	const dismissReport = (r: AdminReport) => guarded(async () => {
+		await api.admin.resolveReport(r.id);
+		notice = t("Meldung #{id} verworfen.", { id: r.id });
+		reload();
+	});
+
+	const banUser = (u: AdminUser) => guarded(async () => {
+		const reason = prompt(t("Grund für die Sperre von {name}:", { name: u.username }));
+		if (!reason?.trim()) return;
+		await api.admin.banUser(u.id, reason.trim());
+		notice = t("{name} wurde gesperrt. Seine Factories sind nicht mehr öffentlich sichtbar.", { name: u.username });
+		reload();
+	});
+
+	const unbanUser = (u: AdminUser) => guarded(async () => {
+		await api.admin.unbanUser(u.id);
+		notice = t("{name} wurde entsperrt.", { name: u.username });
+		reload();
+	});
+
+	const actionLabels = $derived<Record<string, string>>({
+		"factory.remove": t("Factory entfernt"),
+		"factory.restore": t("Factory wiederhergestellt"),
+		"factory.delete": t("Factory gelöscht"),
+		"report.dismiss": t("Meldung verworfen"),
+		"user.ban": t("Nutzer gesperrt"),
+		"user.unban": t("Nutzer entsperrt"),
+		"user.role": t("Rolle geändert"),
+		"role.create": t("Rolle angelegt"),
+		"role.update": t("Rolle geändert"),
+		"role.delete": t("Rolle gelöscht"),
+		"rating.delete": t("Bewertung gelöscht"),
+	});
+</script>
+
+<svelte:head>
+	<title>Admin · Satisfactory Architect</title>
+</svelte:head>
+
+{#if !session.loaded}
+	<p class="c-muted">{t("Lade…")}</p>
+{:else if allowedTabs.length === 0}
+	<div class="c-error">{t("Diese Seite ist nur für das Team (Admins und Moderatoren).")}</div>
+{:else}
+	<h1>{t("Admin-Übersicht")}</h1>
+	<p class="c-muted role-line">
+		{t("Angemeldet als {name}", { name: session.user?.username ?? "" })} ·
+		{session.user?.is_superadmin ? t("Hauptadministrator (alle Rechte)") : t("Rolle: {role}", { role: session.user?.role ?? "–" })}
+	</p>
+
+	<div class="tabs">
+		{#each allowedTabs as tb (tb)}
+			<button class:active={tab === tb} onclick={() => open(tb)}>
+				{tabLabels[tb]}
+				{#if tb === "reports" && stats.open_reports}<span class="badge">{stats.open_reports}</span>{/if}
+			</button>
+		{/each}
+	</div>
+
+	{#if notice}<div class="c-success">{notice}</div>{/if}
+	{#if error}<div class="c-error">{error}</div>{/if}
+
+	{#if tab === "overview"}
+		<div class="stats">
+			<div class="c-card stat"><b>{stats.users ?? "–"}</b><span>{t("Nutzer")}</span></div>
+			<div class="c-card stat"><b>{stats.factories ?? "–"}</b><span>{t("Factories gesamt")}</span></div>
+			<div class="c-card stat"><b>{stats.public ?? "–"}</b><span>{t("öffentlich")}</span></div>
+			<div class="c-card stat"><b>{stats.link ?? "–"}</b><span>{t("per Link geteilt")}</span></div>
+			<div class="c-card stat"><b>{stats.ratings ?? "–"}</b><span>{t("Bewertungen")}</span></div>
+			<div class="c-card stat"><b>{stats.removed ?? "–"}</b><span>{t("entfernt")}</span></div>
+			<button class="c-card stat" disabled={!session.can("reports.manage")} onclick={() => open("reports")}><b class:warn={stats.open_reports > 0}>{stats.open_reports ?? "–"}</b><span>{t("offene Meldungen")}</span></button>
+			<div class="c-card stat"><b>{stats.users_banned ?? "–"}</b><span>{t("gesperrte Nutzer")}</span></div>
+		</div>
+		<h2>{t("Letzte Moderations-Aktionen")}</h2>
+		{#if log.length === 0}
+			<p class="c-muted">{t("Noch keine.")}</p>
+		{:else}
+			<div class="table-wrap">
+				<table>
+					<thead><tr><th>{t("Zeit")}</th><th>{t("Admin")}</th><th>{t("Aktion")}</th><th>{t("Ziel")}</th><th>{t("Grund")}</th></tr></thead>
+					<tbody>
+						{#each log as entry, i (i)}
+							<tr>
+								<td>{formatDate(entry.created_at, true)}</td>
+								<td>{entry.admin ?? "–"}</td>
+								<td>{actionLabels[entry.action] ?? entry.action}</td>
+								<td>{entry.target}</td>
+								<td>{entry.detail}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{/if}
+	{:else if tab === "factories"}
+		<form class="filters" onsubmit={(e) => { e.preventDefault(); fPage = 1; loadFactories(); }}>
+			<select class="c-input" bind:value={fStatus} onchange={() => { fPage = 1; loadFactories(); }}>
+				<option value="public">{t("Öffentlich")}</option>
+				<option value="link">{t("Per Link geteilt")}</option>
+				<option value="reported">{t("Gemeldet")}</option>
+				<option value="removed">{t("Entfernt")}</option>
+				{#if session.can("factories.view_private")}
+					<option value="private">{t("Privat")}</option>
+				{/if}
+				<option value="all">{t("Alle")}{session.can("factories.view_private") ? "" : " (" + t("ohne private") + ")"}</option>
+			</select>
+			<input class="c-input" type="search" placeholder={t("Titel, Nutzer oder ID")} bind:value={fQuery} />
+			<button class="c-btn" type="submit">{t("Suchen")}</button>
+			<span class="c-muted">{tn(fTotal, "1 Treffer", "{n} Treffer")}</span>
+		</form>
+		<div class="table-wrap">
+			<table>
+				<thead><tr><th>Factory</th><th>{t("Von")}</th><th>{t("Status")}</th><th>{t("Karte / Mods")}</th><th>{t("Aktualisiert")}</th><th>{t("Aufrufe")}</th><th></th></tr></thead>
+				<tbody>
+					{#each factories as f (f.id)}
+						<tr>
+							<td><a href={`/f/${f.id}`} target="_blank">{f.title}</a><div class="c-hint">{f.id}</div></td>
+							<td><a href={`/u/${encodeURIComponent(f.author ?? "")}`} target="_blank">{f.author}</a></td>
+							<td>
+								{#if f.removed}
+									<span class="c-chip removed" title={f.removed_reason ?? ""}>{t("entfernt")}</span>
+								{:else if f.visibility === "public"}
+									<span class="c-chip public">{t("öffentlich")}</span>
+								{:else if f.visibility === "link"}
+									<span class="c-chip link">{t("per Link")}</span>
+								{:else}
+									<span class="c-chip">{t("privat")}</span>
+								{/if}
+								{#if f.open_reports}<span class="c-chip removed">{t("{n} Meldung(en)", { n: f.open_reports })}</span>{/if}
+							</td>
+							<td>{f.map_label ?? "–"}<div class="c-hint">{f.mods.length ? f.mods.map((m) => m.name).join(", ") : t("Vanilla")}</div></td>
+							<td>{formatDate(f.updated_at)}</td>
+							<td>{f.views}</td>
+							<td class="row-actions">
+								{#if session.can("factories.remove")}
+									{#if f.removed}
+										<button class="c-btn small" disabled={busy} onclick={() => restoreFactory(f.id, f.title)}>{t("Wiederherstellen")}</button>
+									{:else}
+										<button class="c-btn small" disabled={busy} onclick={() => removeFactory(f.id, f.title)}>{t("Entfernen")}</button>
+									{/if}
+								{/if}
+								{#if session.can("factories.delete")}
+									<button class="c-btn small danger" disabled={busy} onclick={() => deleteFactory(f.id, f.title)}>{t("Löschen")}</button>
+								{/if}
+							</td>
+						</tr>
+					{:else}
+						<tr><td colspan="7" class="c-muted">{t("Keine Factories.")}</td></tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+		{#if fPages > 1}
+			<div class="pager">
+				<button class="c-btn small" disabled={fPage <= 1} onclick={() => { fPage--; loadFactories(); }}>←</button>
+				<span>{t("Seite {n} von {total}", { n: fPage, total: fPages })}</span>
+				<button class="c-btn small" disabled={fPage >= fPages} onclick={() => { fPage++; loadFactories(); }}>→</button>
+			</div>
+		{/if}
+		<p class="c-hint">{t("„Entfernen“ blendet eine Factory aus der Community aus (der Ersteller sieht den Grund und behält sie privat, kann sie aber nicht erneut teilen). „Löschen“ entfernt sie endgültig.")}</p>
+	{:else if tab === "reports"}
+		<div class="filters">
+			<select class="c-input" bind:value={rStatus} onchange={loadReports}>
+				<option value="open">{t("Offen")}</option>
+				<option value="all">{t("Alle")}</option>
+			</select>
+		</div>
+		<div class="table-wrap">
+			<table>
+				<thead><tr><th>#</th><th>Factory</th><th>{t("Grund")}</th><th>{t("Gemeldet von")}</th><th>{t("Zeit")}</th><th></th></tr></thead>
+				<tbody>
+					{#each reports as r (r.id)}
+						<tr>
+							<td>{r.id}</td>
+							<td><a href={`/f/${r.factory_id}`} target="_blank">{r.factory_title}</a><div class="c-hint">{t("von {author}", { author: r.owner })}{r.factory_removed ? " · " + t("entfernt") : ""}</div></td>
+							<td class="c-pre">{r.reason}</td>
+							<td>{r.reporter ?? "–"}</td>
+							<td>{formatDate(r.created_at, true)}</td>
+							<td class="row-actions">
+								{#if !r.resolved_at}
+									{#if !r.factory_removed && session.can("factories.remove")}
+										<button class="c-btn small danger" disabled={busy} onclick={() => removeFactory(r.factory_id, r.factory_title)}>{t("Factory entfernen")}</button>
+									{/if}
+									<button class="c-btn small" disabled={busy} onclick={() => dismissReport(r)}>{t("Verwerfen")}</button>
+								{:else}
+									<span class="c-muted">{t("erledigt {date}", { date: formatDate(r.resolved_at) })}</span>
+								{/if}
+							</td>
+						</tr>
+					{:else}
+						<tr><td colspan="6" class="c-muted">{t("Keine Meldungen.")}</td></tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{:else if tab === "users"}
+		<form class="filters" onsubmit={(e) => { e.preventDefault(); loadUsers(); }}>
+			<input class="c-input" type="search" placeholder={session.can("users.view") ? t("Benutzername oder E-Mail") : t("Benutzername")} bind:value={uQuery} />
+			<button class="c-btn" type="submit">{t("Suchen")}</button>
+		</form>
+		<div class="table-wrap">
+			<table>
+				<thead><tr><th>{t("Nutzer")}</th>{#if session.can("users.view")}<th>{t("E-Mail")}</th>{/if}<th>{t("Rolle")}</th><th>Factories</th><th>{t("Registriert")}</th><th>{t("Letzter Login")}</th><th></th></tr></thead>
+				<tbody>
+					{#each users as u (u.id)}
+						<tr>
+							<td>
+								<a href={`/u/${encodeURIComponent(u.username)}`} target="_blank">{u.username}</a>
+								{#if u.banned}<span class="c-chip removed" title={u.ban_reason ?? ""}>{t("gesperrt")}</span>{/if}
+							</td>
+							{#if session.can("users.view")}
+								<td>{u.email} {u.email_verified ? "✓" : ""}</td>
+							{/if}
+							<td>
+								{#if u.is_superadmin}
+									<span class="c-chip public" title={t("über config.php festgelegt")}>{t("Hauptadmin")}</span>
+								{:else if session.can("roles.manage") && u.id !== session.user?.id}
+									<select class="c-input role-select" value={u.role_id ?? ""} disabled={busy} onchange={(e) => setRole(u, (e.target as HTMLSelectElement).value)}>
+										<option value="">– {t("keine")} –</option>
+										{#each roles as r (r.id)}
+											<option value={r.id}>{r.name}</option>
+										{/each}
+									</select>
+								{:else}
+									{u.role ?? "–"}
+								{/if}
+							</td>
+							<td>{u.factories} ({t("{n} öffentl.", { n: u.public_factories })})</td>
+							<td>{formatDate(u.created_at)}</td>
+							<td>{formatDate(u.last_login_at)}</td>
+							<td class="row-actions">
+								{#if session.can("users.ban") && canModerateUser(u)}
+									{#if u.banned}
+										<button class="c-btn small" disabled={busy} onclick={() => unbanUser(u)}>{t("Entsperren")}</button>
+									{:else}
+										<button class="c-btn small danger" disabled={busy} onclick={() => banUser(u)}>{t("Sperren")}</button>
+									{/if}
+								{/if}
+								{#if u.public_factories > 0}
+									<button class="c-btn small" onclick={() => { fQuery = u.username; fStatus = "all"; open("factories"); }}>Factories</button>
+								{/if}
+							</td>
+						</tr>
+					{:else}
+						<tr><td colspan="7" class="c-muted">{t("Keine Nutzer.")}</td></tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{:else if tab === "roles"}
+		<p class="c-muted" style="margin-bottom: 14px;">
+			{t("Rollen bündeln Rechte. Weise sie im Tab „Nutzer“ zu. Rechte gelten nur mit bestätigter E-Mail-Adresse.")}
+			{t("Hauptadministratoren (in config.php) haben immer alle Rechte und können hier nicht geändert werden.")}
+		</p>
+		<div class="roles">
+			{#each roles as role (role.id)}
+				<div class="c-card role">
+					<div class="role-head">
+						<h2>{role.name}</h2>
+						<span class="c-muted">{tn(role.members, "{n} Mitglied", "{n} Mitglieder")}</span>
+					</div>
+					<ul>
+						{#each Object.entries(permissionLabels) as [key, label] (key)}
+							<li class:off={!role.permissions.includes(key as Permission)}>{role.permissions.includes(key as Permission) ? "✓" : "–"} {label}</li>
+						{/each}
+					</ul>
+					<div class="c-row">
+						<button class="c-btn small" onclick={() => (roleDraft = { id: role.id, name: role.name, permissions: [...role.permissions] })}>{t("Bearbeiten")}</button>
+						<button class="c-btn small danger" disabled={busy} onclick={() => deleteRole(role)}>{t("Löschen")}</button>
+					</div>
+				</div>
+			{/each}
+			<button class="c-card role new" onclick={() => (roleDraft = { id: null, name: "", permissions: [] })}>+ {t("Neue Rolle")}</button>
+		</div>
+	{/if}
+
+	{#if roleDraft}
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div class="c-modal-backdrop" onmousedown={(e) => e.target === e.currentTarget && (roleDraft = null)}>
+			<form class="c-modal" onsubmit={(e) => { e.preventDefault(); saveRole(); }}>
+				<h2>{roleDraft.id === null ? t("Neue Rolle") : t("Rolle „{name}“ bearbeiten", { name: roleDraft.name })}</h2>
+				{#if error}<div class="c-error">{error}</div>{/if}
+				<label class="c-field">
+					<span>{t("Name")}</span>
+					<input type="text" required maxlength="40" bind:value={roleDraft.name} />
+				</label>
+				<div class="c-field">
+					<span>{t("Rechte")}</span>
+					{#each Object.entries(permissionLabels) as [key, label] (key)}
+						<label class="c-check perm">
+							<input type="checkbox" checked={roleDraft.permissions.includes(key as Permission)} onchange={() => togglePerm(key as Permission)} />
+							<span>{label} <code class="c-hint">{key}</code></span>
+						</label>
+					{/each}
+				</div>
+				<div class="c-actions">
+					<button type="button" class="c-btn" onclick={() => (roleDraft = null)}>{t("Abbrechen")}</button>
+					<button type="submit" class="c-btn primary" disabled={busy}>{t("Speichern")}</button>
+				</div>
+			</form>
+		</div>
+	{/if}
+{/if}
+
+<style lang="scss">
+	.role-line {
+		margin: -8px 0 14px;
+		font-size: 0.9em;
+	}
+	.role-select {
+		width: auto;
+		padding: 3px 6px;
+	}
+	.roles {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+		gap: 14px;
+	}
+	.role {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		ul {
+			list-style: none;
+			font-size: 0.9em;
+		}
+		li.off {
+			color: var(--background-500);
+		}
+		&.new {
+			align-items: center;
+			justify-content: center;
+			min-height: 120px;
+			font-weight: 600;
+			color: var(--primary);
+			border-style: dashed;
+		}
+	}
+	.role-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		h2 {
+			margin-bottom: 0 !important;
+		}
+	}
+	.perm {
+		margin-bottom: 6px;
+	}
+	.tabs {
+		display: flex;
+		gap: 4px;
+		margin-bottom: 18px;
+		border-bottom: 1px solid var(--background-200);
+		flex-wrap: wrap;
+		button {
+			padding: 8px 14px;
+			font-weight: 600;
+			color: var(--background-600);
+			border-bottom: 2px solid transparent;
+			margin-bottom: -1px;
+			&.active {
+				color: var(--text);
+				border-bottom-color: var(--primary);
+			}
+		}
+	}
+	.badge {
+		display: inline-block;
+		min-width: 20px;
+		padding: 0 6px;
+		border-radius: 999px;
+		background-color: var(--danger-color);
+		color: white;
+		font-size: 0.8em;
+	}
+	.stats {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+		gap: 12px;
+		margin-bottom: 24px;
+	}
+	.stat {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		text-align: left;
+		b {
+			font-size: 1.8em;
+			line-height: 1.2;
+		}
+		.warn {
+			color: var(--danger-color);
+		}
+		span {
+			color: var(--background-600);
+			font-size: 0.9em;
+		}
+	}
+	.filters {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		flex-wrap: wrap;
+		margin-bottom: 12px;
+		.c-input {
+			width: auto;
+			min-width: 200px;
+		}
+	}
+	.table-wrap {
+		overflow-x: auto;
+		border: 1px solid var(--background-200);
+		border-radius: var(--rounded-border-radius-big);
+		margin-bottom: 12px;
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.92em;
+	}
+	th, td {
+		padding: 8px 10px;
+		text-align: left;
+		vertical-align: top;
+		border-bottom: 1px solid var(--background-200);
+	}
+	th {
+		background-color: var(--background-100);
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	tbody tr:hover {
+		background-color: var(--background-100);
+	}
+	.row-actions {
+		white-space: nowrap;
+		text-align: right;
+		.c-btn + .c-btn {
+			margin-left: 4px;
+		}
+	}
+	.pager {
+		display: flex;
+		gap: 12px;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 12px;
+	}
+</style>
