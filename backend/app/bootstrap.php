@@ -470,6 +470,10 @@ function migrate(PDO $pdo): void
                 PRIMARY KEY (factory_id, day)
             ) WITHOUT ROWID;
         SQL,
+        // Steam registration suggests the user name from the public Steam profile
+        13 => <<<SQL
+            ALTER TABLE steam_pending ADD COLUMN persona TEXT NOT NULL DEFAULT '';
+        SQL,
     ];
     foreach ($steps as $v => $sql) {
         if ($version < $v) {

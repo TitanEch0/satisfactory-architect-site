@@ -1641,6 +1641,7 @@ function dispatch(): never
         ['GET', '/auth/steam', 'h_steam_start'],
         ['GET', '/auth/steam/callback', 'h_steam_callback'],
         ['POST', '/auth/steam/register', 'h_steam_register'],
+        ['POST', '/auth/steam/pending', 'h_steam_pending'],
         ['POST', '/account/steam/unlink', 'h_steam_unlink'],
         ['PUT', '/account/alt-recipes', 'h_account_alt_recipes'],
         ['PUT', '/account/notify-prefs', 'h_account_notify_prefs'],

@@ -139,7 +139,11 @@ Site side:
 - **Tour** (`EditorTour.svelte`, `tour.svelte.ts`; once per browser, "?" or `/?tour=1`), **leaderboard** (`/api/leaderboard?month=`).
 - **Steam login** (OpenID 2.0, no API key): `/api/auth/steam?mode=login|link` → Steam → `/api/auth/steam/callback` (state cookie,
   `check_authentication` with Steam). Unknown SteamID → `/anmelden?steam_ticket=` → `POST /api/auth/steam/register`
-  (account without a known password; set one via "Passwort vergessen"). 2FA accounts continue with `/anmelden?twofa=`.
+  (user name, e-mail and password, see below). 2FA accounts continue with `/anmelden?twofa=`.
+- **Steam registration** (schema v13): the callback reads the public profile name (`steamcommunity.com/profiles/<id>/?xml=1`, no key) into
+  `steam_pending.persona`; `POST /api/auth/steam/pending {ticket}` returns it plus a free user name (`username_from_persona`: umlauts →
+  ae/oe/ue, ASCII, `_` for spaces, `_2`… when taken). Steam never shares the e-mail address, so it is entered by hand; the password is set
+  in the same form (`password` in `/api/auth/steam/register`). Expired pending rows are pruned in the background job.
 - **Spam protection**: Cloudflare Turnstile on registration (+ Steam registration) and "Passwort vergessen" when
   `config.turnstile.php` exists (`turnstile_sitekey`, `turnstile_secret`, `turnstile_hostnames`; 0600, next to config.php, never in the
   release). Fails closed; action (`signup`/`forgot`) and hostname are checked. Word filter `comment_blocklist` and

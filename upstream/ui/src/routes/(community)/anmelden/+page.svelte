@@ -7,6 +7,8 @@
 
 	type Mode = "login" | "register" | "forgot" | "twofactor" | "steam";
 	let steamTicket = $state("");
+	/** public Steam profile name (the user name is suggested from it) */
+	let steamPersona = $state("");
 	let turnstileToken = $state("");
 	let turnstile: TurnstileWidget | undefined = $state();
 
@@ -33,6 +35,12 @@
 		if (params.get("steam_ticket")) {
 			steamTicket = params.get("steam_ticket") ?? "";
 			mode = "steam";
+			api.steamPending(steamTicket)
+				.then((res) => {
+					steamPersona = res.persona;
+					if (!username) username = res.username;
+				})
+				.catch((e) => (error = e.message));
 		} else if (params.get("twofa")) {
 			ticket = params.get("twofa") ?? "";
 			mode = "twofactor";
@@ -85,7 +93,11 @@
 				session.user = res.user;
 				finish();
 			} else if (mode === "steam") {
-				const res = await api.steamRegister({ ticket: steamTicket, username: username.trim(), email: email.trim(), accept_privacy: acceptPrivacy, turnstile: turnstileToken || undefined });
+				if (password !== password2) {
+					error = t("Die Passwörter stimmen nicht überein.");
+					return;
+				}
+				const res = await api.steamRegister({ ticket: steamTicket, username: username.trim(), email: email.trim(), password, accept_privacy: acceptPrivacy, turnstile: turnstileToken || undefined });
 				session.user = res.user;
 				finish();
 			} else {
@@ -142,15 +154,28 @@
 				<button class="c-btn full steam" type="button" onclick={steamLogin}>{t("Mit Steam anmelden")}</button>
 				<button class="c-btn link forgot" type="button" onclick={() => switchMode("forgot")}>{t("Passwort vergessen?")}</button>
 			{:else if mode === "steam"}
-				<p class="c-muted" style="margin-bottom: 12px;">{t("Dein Steam-Konto ist noch mit keinem Konto hier verknüpft. Wähle einen Benutzernamen – künftig meldest du dich einfach mit Steam an.")}</p>
+				<p class="c-muted" style="margin-bottom: 12px;">
+					{steamPersona ? t("Willkommen, {name}! Dein Steam-Konto ist noch mit keinem Konto hier verknüpft.", { name: steamPersona }) : t("Dein Steam-Konto ist noch mit keinem Konto hier verknüpft.")}
+					{t("Lege jetzt dein Konto an – künftig meldest du dich mit Steam oder mit Passwort an.")}
+				</p>
 				<label class="c-field">
 					<span>{t("Benutzername")}</span>
 					<input type="text" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_\-]+" bind:value={username} />
+					<span class="c-hint">{steamPersona ? t("Vorschlag aus deinem Steam-Namen – du kannst ihn ändern. 3–24 Zeichen: Buchstaben, Zahlen, _ und -.") : t("3–24 Zeichen: Buchstaben, Zahlen, _ und -. Wird öffentlich bei geteilten Factories angezeigt.")}</span>
 				</label>
 				<label class="c-field">
 					<span>{t("E-Mail")}</span>
 					<input type="email" autocomplete="email" required maxlength="190" bind:value={email} />
-					<span class="c-hint">{t("Für Benachrichtigungen und falls du später ein Passwort setzen willst. Wird nicht öffentlich angezeigt.")}</span>
+					<span class="c-hint">{t("Steam gibt deine E-Mail-Adresse nicht weiter – bitte trag sie hier ein. Sie dient zur Bestätigung und zum Zurücksetzen des Passworts und wird nicht öffentlich angezeigt.")}</span>
+				</label>
+				<label class="c-field">
+					<span>{t("Passwort")}</span>
+					<input type="password" autocomplete="new-password" required minlength="8" bind:value={password} />
+					<span class="c-hint">{t("Mindestens 8 Zeichen. Damit kannst du dich auch ohne Steam anmelden.")}</span>
+				</label>
+				<label class="c-field">
+					<span>{t("Passwort wiederholen")}</span>
+					<input type="password" autocomplete="new-password" required minlength="8" bind:value={password2} />
 				</label>
 				<label class="c-check">
 					<input type="checkbox" required bind:checked={acceptPrivacy} />

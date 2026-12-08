@@ -111,7 +111,9 @@
 	<h2>Steam login</h2>
 	<p>
 		If you log in with Steam, Steam tells us only your public SteamID; we store it with your account to recognise you. Steam's own
-		privacy policy applies on Steam's login page. You can remove the link in your settings at any time.
+		privacy policy applies on Steam's login page. You can remove the link in your settings at any time. If you create a new account
+		with Steam, we read the name from your public Steam profile once (steamcommunity.com) to suggest a user name; it is only stored for
+		the registration form (valid for 30 minutes) and deleted with it. Steam never passes on your e-mail address.
 	</p>
 
 	<h2>Bot check (Cloudflare Turnstile)</h2>
@@ -249,7 +251,9 @@
 	<p>
 		Meldest du dich mit Steam an, teilt Steam uns nur deine öffentliche SteamID mit; wir speichern sie mit deinem Konto, um dich
 		wiederzuerkennen. Auf der Anmeldeseite von Steam gilt die Datenschutzerklärung von Valve. Die Verknüpfung kannst du jederzeit in den
-		Einstellungen lösen.
+		Einstellungen lösen. Legst du mit Steam ein neues Konto an, lesen wir einmalig den Namen aus deinem öffentlichen Steam-Profil
+		(steamcommunity.com), um daraus einen Benutzernamen vorzuschlagen; er wird nur für das Registrierungsformular zwischengespeichert
+		(30 Minuten gültig) und mit ihm gelöscht. Deine E-Mail-Adresse gibt Steam nie weiter.
 	</p>
 
 	<h2>Bot-Prüfung (Cloudflare Turnstile)</h2>

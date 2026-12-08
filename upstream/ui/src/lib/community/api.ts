@@ -394,7 +394,9 @@ export const api = {
 	subscribe: (id: string) => request<{ subscribed: boolean }>("PUT", `/factories/${id}/subscribe`, {}),
 	unsubscribe: (id: string) => request<{ subscribed: boolean }>("DELETE", `/factories/${id}/subscribe`),
 	leaderboard: (month?: string) => request<{ month: string; factories: (FactoryMeta & { score: number })[]; creators: { username: string; score: number; shared: number; wins: number }[] }>("GET", `/leaderboard${qs({ month })}`),
-	steamRegister: (input: { ticket: string; username: string; email: string; accept_privacy: boolean; turnstile?: string }) => request<{ user: User }>("POST", "/auth/steam/register", input),
+	steamRegister: (input: { ticket: string; username: string; email: string; password: string; accept_privacy: boolean; turnstile?: string }) => request<{ user: User }>("POST", "/auth/steam/register", input),
+	/** Steam name of a pending Steam registration and a free user name made from it ("" when none fits) */
+	steamPending: (ticket: string) => request<{ persona: string; username: string }>("POST", "/auth/steam/pending", { ticket }),
 	steamUnlink: () => request<{ user: User }>("POST", "/account/steam/unlink", {}),
 	createFactory: (input: FactoryInput) => request<{ factory: FactoryMeta }>("POST", "/factories", input),
 	getFactory: (id: string) => request<{ factory: FactoryMeta }>("GET", `/factories/${id}`),

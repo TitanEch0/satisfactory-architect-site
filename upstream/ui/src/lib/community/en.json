@@ -770,7 +770,6 @@
 	"Bruchteile = untertaktete Maschinen (z. B. 2,5 = zwei volle und eine auf 50 %). Strom: Nennwerte, Kraftwerke mit +.": "Fractions = underclocked machines (e.g. 2.5 = two full ones and one at 50 %). Power: nominal values, power plants with +.",
 	"Co-Autoren": "Co-authors",
 	"Co-Autoren können die Factory im Editor öffnen und speichern. Teilen, löschen und Co-Autoren verwalten kannst nur du.": "Co-authors can open and save the factory in the editor. Only you can share it, delete it and manage co-authors.",
-	"Dein Steam-Konto ist noch mit keinem Konto hier verknüpft. Wähle einen Benutzernamen – künftig meldest du dich einfach mit Steam an.": "Your Steam account is not linked to an account here yet. Choose a user name – from then on you simply log in with Steam.",
 	"Der Papierkorb ist leer.": "The trash is empty.",
 	"Die Anmeldung mit Steam hat nicht geklappt. Bitte versuche es erneut.": "Logging in with Steam did not work. Please try again.",
 	"Die Sichtbarkeit legt der Ersteller fest.": "The creator decides the visibility.",
@@ -782,7 +781,6 @@
 	"Du kannst diese Factory im Editor öffnen und speichern.": "You can open and save this factory in the editor.",
 	"Einführungstour starten": "Start the introduction tour",
 	"Endgültig löschen": "Delete for good",
-	"Für Benachrichtigungen und falls du später ein Passwort setzen willst. Wird nicht öffentlich angezeigt.": "For notifications and in case you want to set a password later. Not shown publicly.",
 	"Ganz oben hast du mehrere Factories gleichzeitig offen – mit + öffnest du einen neuen Tab. Ein Punkt zeigt ungespeicherte Änderungen.": "At the very top you have several factories open at once – + opens a new tab. A dot marks unsaved changes.",
 	"Gebäudetypen abgehakt": "Building types ticked off",
 	"Gelöschte Factories bleiben {n} Tage hier und werden danach endgültig entfernt.": "Deleted factories stay here for {n} days and are then removed for good.",
@@ -1007,5 +1005,11 @@
 	"Ändert sich Name, E-Mail oder Profiltext, bekommt der Nutzer eine Sicherheits-E-Mail.": "If the name, e-mail or profile text changes, the user gets a security e-mail.",
 	"Aufrufe insgesamt: {views} · im Editor geöffnet: {copies}×.": "Views in total: {views} · opened in the editor: {copies}×.",
 	"Deine Seiten weichen von der gemeinsamen Sitzung ab.": "Your pages differ from the shared session.",
-	"Neu synchronisieren": "Resync"
+	"Neu synchronisieren": "Resync",
+	"Willkommen, {name}! Dein Steam-Konto ist noch mit keinem Konto hier verknüpft.": "Welcome, {name}! Your Steam account is not linked to an account here yet.",
+	"Dein Steam-Konto ist noch mit keinem Konto hier verknüpft.": "Your Steam account is not linked to an account here yet.",
+	"Lege jetzt dein Konto an – künftig meldest du dich mit Steam oder mit Passwort an.": "Create your account now – from then on you log in with Steam or with your password.",
+	"Vorschlag aus deinem Steam-Namen – du kannst ihn ändern. 3–24 Zeichen: Buchstaben, Zahlen, _ und -.": "Suggested from your Steam name – you can change it. 3–24 characters: letters, digits, _ and -.",
+	"Steam gibt deine E-Mail-Adresse nicht weiter – bitte trag sie hier ein. Sie dient zur Bestätigung und zum Zurücksetzen des Passworts und wird nicht öffentlich angezeigt.": "Steam does not share your e-mail address – please enter it here. It is used for confirmation and password resets and is not shown publicly.",
+	"Mindestens 8 Zeichen. Damit kannst du dich auch ohne Steam anmelden.": "At least 8 characters. Lets you log in without Steam too."
 }

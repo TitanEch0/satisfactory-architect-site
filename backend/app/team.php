@@ -425,14 +425,86 @@ function h_steam_callback(): never
         start_session((int) $owner['id']);
         steam_redirect($next ?: '/');
     }
-    // unknown Steam account: choose a user name (and an e-mail address) to create an account
+    // unknown Steam account: create one (user name suggested from the Steam profile, e-mail and password entered by the user)
     $ticket = random_token();
     q('DELETE FROM steam_pending WHERE expires_at < ?', [time()]);
-    q('INSERT INTO steam_pending (token_hash, steam_id, expires_at) VALUES (?, ?, ?)', [hash('sha256', $ticket), $steamId, time() + 1800]);
+    q('INSERT INTO steam_pending (token_hash, steam_id, expires_at, persona) VALUES (?, ?, ?, ?)',
+        [hash('sha256', $ticket), $steamId, time() + 1800, steam_persona($steamId)]);
     steam_redirect('/anmelden', ['steam_ticket' => $ticket, 'next' => $next]);
 }
 
-/** body {ticket, username, email, accept_privacy, turnstile?}: account without password (log in with Steam, or set one via "Passwort vergessen") */
+/**
+ * Public Steam profile name ("persona") of a Steam ID; "" when the profile cannot be read.
+ * Steam's OpenID login only returns the ID – the name comes from the public profile XML (no API key), the e-mail address never.
+ */
+function steam_persona(string $steamId): string
+{
+    if (!preg_match('/^\d{17}$/', $steamId)) {
+        return '';
+    }
+    $ch = curl_init('https://steamcommunity.com/profiles/' . $steamId . '/?xml=1');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 5,
+        CURLOPT_CONNECTTIMEOUT => 3,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_HTTPHEADER => ['Accept: application/xml'],
+    ]);
+    if (PHP_OS_FAMILY === 'Windows') {
+        curl_setopt($ch, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+    }
+    $raw = curl_exec($ch);
+    curl_close($ch);
+    if (!is_string($raw) || !preg_match('#<steamID><!\[CDATA\[(.*?)\]\]></steamID>#s', $raw, $m)) {
+        return '';
+    }
+    return mb_substr(trim(html_entity_decode($m[1], ENT_QUOTES | ENT_XML1, 'UTF-8')), 0, 64);
+}
+
+/** a free user name (3–24 characters: letters, digits, _ and -) made from a Steam name; "" when nothing usable is left */
+function username_from_persona(string $persona): string
+{
+    $s = strtr($persona, ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue', 'ß' => 'ss']);
+    if (function_exists('iconv')) {
+        $t = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s);
+        if (is_string($t)) {
+            $s = $t;
+        }
+    }
+    $s = preg_replace('/[\s.]+/', '_', $s);
+    $s = preg_replace('/[^A-Za-z0-9_\-]/', '', $s);
+    $s = trim(preg_replace('/_{2,}/', '_', $s), '_-');
+    $base = substr($s, 0, 24);
+    if (strlen($base) < 3) {
+        return '';
+    }
+    $reserved = ['admin', 'administrator', 'root', 'system', 'moderator', 'support'];
+    $free = fn (string $n) => !in_array(strtolower($n), $reserved, true) && !row('SELECT 1 FROM users WHERE username = ?', [$n]);
+    if ($free($base)) {
+        return $base;
+    }
+    for ($i = 2; $i <= 99; $i++) {
+        $n = substr($base, 0, 24 - strlen((string) $i) - 1) . '_' . $i;
+        if ($free($n)) {
+            return $n;
+        }
+    }
+    return '';
+}
+
+/** body {ticket}: Steam name and suggested user name for the registration form */
+function h_steam_pending(): never
+{
+    rate_limit('steam-pending:' . client_ip(), 30, 600);
+    $ticket = str_in(body(), 'ticket', 200, true, 'Ticket');
+    $p = row('SELECT persona FROM steam_pending WHERE token_hash = ? AND expires_at > ?', [hash('sha256', $ticket), time()]);
+    if ($p === null) {
+        fail(400, 'Die Steam-Anmeldung ist abgelaufen. Bitte versuche es erneut.');
+    }
+    json_out(['persona' => $p['persona'], 'username' => username_from_persona((string) $p['persona'])]);
+}
+
+/** body {ticket, username, email, password, accept_privacy, turnstile?}: new account linked to the Steam ID */
 function h_steam_register(): never
 {
     if (!config()['registration_open']) {
@@ -447,12 +519,17 @@ function h_steam_register(): never
     turnstile_check('signup');
     $username = str_in($b, 'username', 24, true, 'Benutzername');
     $email = str_in($b, 'email', 190, true, 'E-Mail');
+    $password = is_string($b['password'] ?? null) ? $b['password'] : '';
     if (!preg_match('/^[A-Za-z0-9_\-]{3,24}$/', $username)) {
         fail(422, 'Der Benutzername darf nur Buchstaben, Zahlen, _ und - enthalten (3–24 Zeichen).');
+    }
+    if (in_array(mb_strtolower($username), ['admin', 'administrator', 'root', 'system', 'moderator', 'support'], true)) {
+        fail(422, 'Dieser Benutzername ist nicht verfügbar.');
     }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         fail(422, 'Bitte gib eine gültige E-Mail-Adresse ein.');
     }
+    validate_password($password);
     if (($b['accept_privacy'] ?? false) !== true) {
         fail(422, 'Bitte bestätige die Datenschutzhinweise.');
     }
@@ -467,7 +544,7 @@ function h_steam_register(): never
         fail(409, 'Dieses Steam-Konto ist schon mit einem Konto verknüpft.');
     }
     q('INSERT INTO users (username, email, password_hash, created_at, steam_id) VALUES (?, ?, ?, ?, ?)',
-        [$username, $email, password_hash(random_token(), PASSWORD_DEFAULT), time(), $p['steam_id']]);
+        [$username, $email, password_hash($password, PASSWORD_DEFAULT), time(), $p['steam_id']]);
     $id = (int) db()->lastInsertId();
     q('DELETE FROM steam_pending WHERE token_hash = ?', [hash('sha256', $ticket)]);
     $u = row('SELECT * FROM users WHERE id = ?', [$id]);

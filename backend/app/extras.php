@@ -128,6 +128,7 @@ function maybe_send_digests(): void
         try {
             purge_old_trash();
             prune_daily_counts();
+            q('DELETE FROM steam_pending WHERE expires_at < ?', [time()]);   // unfinished Steam registrations (with the Steam name)
         } catch (Throwable $e) {
             app_error('trash purge failed: ' . $e->getMessage());
         }
