@@ -1,0 +1,45 @@
+Options -Indexes
+DirectoryIndex index.html
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
+
+RewriteEngine On
+
+# API
+RewriteCond %{REQUEST_URI} !^/api/index\.php$
+RewriteRule ^api(/.*)?$ api/index.php [L,QSA]
+
+# link previews: /f/<id> gets the page with Open Graph tags from the API
+RewriteRule ^f/([A-Za-z0-9]{10})/?$ api/index.php [L,QSA]
+
+# never serve dot files
+RewriteRule (^|/)\. - [F]
+
+# SPA fallback: every route that is not a real file is handled by the Svelte app
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.html [L]
+
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/webp "access plus 30 days"
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType font/woff2 "access plus 1 year"
+</IfModule>
+
+<IfModule mod_headers.c>
+    <If "%{REQUEST_URI} =~ m#^/_app/immutable/#">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </If>
+</IfModule>
+
+<FilesMatch "^index\.html$">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "no-cache"
+    </IfModule>
+</FilesMatch>

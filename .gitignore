@@ -1,0 +1,15 @@
+# build output
+release/
+release.zip
+release.sha256
+# local work copies
+upstream-work/
+# node / svelte
+node_modules/
+.svelte-kit/
+upstream/ui/build/
+# never commit server configs or data
+config.php
+config.collab.php
+*.sqlite
+*.sqlite-*
