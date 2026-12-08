@@ -6,6 +6,12 @@ preview images and link previews, roles for admins/moderators, German/English, m
 
 The collaboration server lives in its own repo: **satisfactory-architect-collab** (Node.js port of the upstream server).
 
+## License / Lizenz
+
+Code written for this project: MIT (`LICENSE`). The original Satisfactory Architect code by Arthur Heitmann in `upstream/`
+is **not** covered by it – he allowed its use and publication, but his repository has no license. Game data and icons
+belong to Coffee Stain Studios. Details: `NOTICE.md`.
+
 ## Layout
 
 | Path | What |
@@ -254,6 +260,7 @@ the next `id`: the "Changelog" buttons (editor bar, community menu) show a dot u
 
 Once: copy `upstream/ui/.env.example` to `upstream/ui/.env` and set `VITE_IMPRINT_URL` (legal notice / privacy policy of
 the operator, linked in the footer and on /datenschutz) and `PUBLIC_SITE_URL` (the site's address, for link previews). `.env` is not committed; the build stops without it.
+
 
 1. `bash build-release.sh` -> `release.zip`, `release.sha256`
 2. Upload `release.zip` to `/var/www/vhosts/example.com/satisfactory.example.com/deploy/release.zip` (Plesk `put_domains_by_id_fs_content`, id 53)

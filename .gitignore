@@ -11,5 +11,8 @@ upstream/ui/build/
 # never commit server configs or data
 config.php
 config.collab.php
+config.turnstile.php
+config.env
+data/
 *.sqlite
 *.sqlite-*
