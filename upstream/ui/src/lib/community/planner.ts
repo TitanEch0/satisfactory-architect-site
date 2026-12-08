@@ -148,7 +148,8 @@ function joint(page: GraphPage, node: GraphNode, item: string, type: "input" | "
 	return undefined;
 }
 
-function connect(page: GraphPage, from: GraphNode | undefined, to: GraphNode | undefined, item: string) {
+/** connects the output joint for `item` of `from` with the matching input joint of `to` */
+export function connect(page: GraphPage, from: GraphNode | undefined, to: GraphNode | undefined, item: string) {
 	if (!from || !to) return;
 	const start = joint(page, from, item, "output");
 	const end = joint(page, to, item, "input");
@@ -157,7 +158,7 @@ function connect(page: GraphPage, from: GraphNode | undefined, to: GraphNode | u
 	page.addEdgeBetweenNodes(new GraphEdge(page.context, page.idGen.nextId(), "item-flow", "", "", properties), start, end);
 }
 
-function setRate(node: GraphNode, value: number) {
+export function setRate(node: GraphNode, value: number) {
 	const p = node.properties as { multiplier?: number; autoMultiplier?: boolean };
 	p.multiplier = round(value);
 	p.autoMultiplier = false;
@@ -169,6 +170,7 @@ function setRate(node: GraphNode, value: number) {
  */
 export function createPlanPage(app: AppState, plan: Plan, name: string): GraphPage {
 	const page = GraphPage.newDefault(app, name);
+	page.icon = db.parts[plan.target]?.icon ?? page.icon;
 	const maxDepth = Math.max(0, ...plan.steps.map((s) => s.depth), ...[...plan.raw.keys()].map((i) => plan.depth.get(i) ?? 0));
 	const colX = (depth: number) => (maxDepth - depth) * COL_WIDTH;
 	const rows = new Map<number, number>();
@@ -214,9 +216,16 @@ export function createPlanPage(app: AppState, plan: Plan, name: string): GraphPa
 	}
 	connect(page, producers.get(plan.target), targetOut, plan.target);
 
-	// view: everything visible
+	fitView(page);
+	addFilledPage(app, page);
+	return page;
+}
+
+/** view of a page so that all its nodes are visible */
+export function fitView(page: GraphPage) {
 	const xs = [...page.nodes.values()].map((n) => n.position.x);
 	const ys = [...page.nodes.values()].map((n) => n.position.y);
+	if (xs.length === 0) return;
 	const minX = Math.min(...xs) - 150, maxX = Math.max(...xs) + 250, minY = Math.min(...ys) - 150, maxY = Math.max(...ys) + 250;
 	const w = typeof window !== "undefined" ? window.innerWidth : 1600;
 	const h = typeof window !== "undefined" ? window.innerHeight - 120 : 900;
@@ -224,8 +233,17 @@ export function createPlanPage(app: AppState, plan: Plan, name: string): GraphPa
 	page.view.scale = scale;
 	page.view.offset.x = -minX * scale + (w - (maxX - minX) * scale) / 2;
 	page.view.offset.y = -minY * scale + 40;
+}
 
+/**
+ * Adds a filled page and shows it. An empty page that was open before is replaced by it (starting on a blank page with
+ * a template or a plan should not leave the blank page behind).
+ */
+export function addFilledPage(app: AppState, page: GraphPage) {
+	const previous = app.currentPage;
 	app.addPage(page);
 	app.setCurrentPage(page);
-	return page;
+	if (previous && previous.id !== page.id && previous.nodes.size === 0 && app.pages.some((p) => p.id === previous.id)) {
+		app.removePage(previous.id);
+	}
 }

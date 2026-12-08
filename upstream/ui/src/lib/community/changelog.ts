@@ -28,6 +28,26 @@ export const BASE = {
 
 export const CHANGELOG: ChangelogEntry[] = [
 	{
+		id: 16,
+		date: "2026-12-08",
+		title: { de: "Standard-Vorlagen für den Einstieg", en: "Standard templates for an easy start" },
+		items: [
+			{ de: "„Vorlage einfügen“ bietet jetzt ein Standard-Portfolio: Produktionsketten von Eisenplatten bis Computer, die Weltraumaufzug-Teile und Kraftwerke (Biomasse, Kohle, Treibstoff) – mit den Standard-Rezepten, die Menge ist anpassbar.", en: "\"Insert template\" now offers a standard portfolio: production chains from iron plates to computers, the space elevator parts and power plants (biomass, coal, fuel) – with the standard recipes, the rate can be adjusted." },
+			{ de: "Auf einer leeren Seite schlägt der Editor vor, mit einer Vorlage oder dem Planer zu starten.", en: "On an empty page the editor suggests starting with a template or the planner." },
+			{ de: "Die Vorlagen vom Team gibt es weiterhin im zweiten Reiter.", en: "The templates from the team are still there in the second tab." },
+		],
+	},
+	{
+		id: 15,
+		date: "2026-12-08",
+		title: { de: "Strom-Eingänge an Gebäuden", en: "Power inputs on buildings" },
+		items: [
+			{ de: "Gebäude, die Strom brauchen, haben einen Strom-Eingang. Linien zieht man zu einem Kraftwerk oder zum Strom-Export einer eingebundenen Factory – in beide Richtungen, auch für mehrere ausgewählte Gebäude.", en: "Buildings that use power have a power input. Lines are dragged to a power plant or to the power export of a used factory – both ways, also for several selected buildings." },
+			{ de: "Ein Strom-Ausgang ist ein gemeinsamer Vorrat: Kraftwerk, Strom-Ausgang und jeder Export zeigen den Strom, der nach dem Verbrauch aller Seiten noch frei ist. Der Tooltip zeigt, wer wie viel nutzt.", en: "A power output is a shared pool: power plant, power output and every export show the power left after all pages took their share. The tooltip shows who uses how much." },
+			{ de: "Einzelne Strom-Linien lassen sich per Klick oder Rechtsklick entfernen.", en: "Single power lines can be removed with a click or right-click." },
+		],
+	},
+	{
 		id: 14,
 		date: "2026-12-08",
 		title: { de: "Strom als Ausgang einer Factory", en: "Power as an output of a factory" },

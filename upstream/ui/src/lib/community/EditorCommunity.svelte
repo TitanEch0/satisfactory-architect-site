@@ -17,6 +17,7 @@
 	import FollowMode from "./FollowMode.svelte";
 	import TemplateDialog from "./TemplateDialog.svelte";
 	import EditorTour from "./EditorTour.svelte";
+	import StartHint from "./StartHint.svelte";
 
 	interface Props {
 		app: AppState;
@@ -114,6 +115,7 @@
 
 <ChatPanel {app} />
 <EditorTour />
+<StartHint {app} />
 <AnnouncementBanner floating />
 <FollowMode {app} />
 
