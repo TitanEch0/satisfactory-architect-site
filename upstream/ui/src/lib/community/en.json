@@ -513,5 +513,10 @@
 	"Öffentliche Factories, die auf dieser aufbauen.": "Public factories that build on this one.",
 	"Öffne das Profil eines Erstellers (z. B. über eine Factory) und klicke auf „+ Folgen“.": "Open a creator's profile (e.g. from a factory) and click \"+ Follow\".",
 	"🔖 Gemerkt ✓": "🔖 Bookmarked ✓",
-	"🔖 Merken": "🔖 Bookmark"
+	"🔖 Merken": "🔖 Bookmark",
+	"Changelog": "Changelog",
+	"Was ist neu? Alle Änderungen gegenüber dem Original": "What's new? All changes compared to the original",
+	"Was diese Seite gegenüber dem Original verändert und ergänzt hat.": "What this site has changed and added compared to the original.",
+	"Basis:": "Based on:",
+	"Stand {date}": "as of {date}"
 }

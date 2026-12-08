@@ -2,9 +2,13 @@
 	// Links on the right of the editor's pages bar: saved-factory status, community list, account.
 	import { session } from "./session.svelte";
 	import { i18n, t } from "./i18n.svelte";
+	import { changelogSeen, latestChangelogId } from "./changelog";
 </script>
 
 <div class="community-links">
+	<a class="link" href="/changelog" data-sveltekit-reload title={t("Was ist neu? Alle Änderungen gegenüber dem Original")}>
+		{t("Changelog")}{#if changelogSeen.value < latestChangelogId}<span class="dot" aria-label={t("neu")}></span>{/if}
+	</a>
 	<a class="link" href="/factories" data-sveltekit-reload>{t("Community")}</a>
 	{#if session.user}
 		{#if session.feedUnread > 0}
@@ -24,6 +28,15 @@
 		gap: 2px;
 		margin-right: 8px;
 		flex-shrink: 0;
+	}
+	.dot {
+		display: inline-block;
+		width: 6px;
+		height: 6px;
+		margin-left: 3px;
+		border-radius: 50%;
+		background-color: var(--primary);
+		vertical-align: super;
 	}
 	.badge {
 		display: inline-block;

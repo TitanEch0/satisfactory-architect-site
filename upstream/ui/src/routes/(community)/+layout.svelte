@@ -3,6 +3,7 @@
 	import { goto } from "$app/navigation";
 	import { session } from "$lib/community/session.svelte";
 	import { i18n, t } from "$lib/community/i18n.svelte";
+	import { changelogSeen, latestChangelogId } from "$lib/community/changelog";
 	import { darkTheme } from "$lib/datamodel/globals.svelte";
 	import { onMount, type Snippet } from "svelte";
 
@@ -49,6 +50,9 @@
 				{:else if session.loaded}
 					<a href={`/anmelden?next=${encodeURIComponent(page.url.pathname + page.url.search)}`} class:active={active("/anmelden")}>{t("Anmelden")}</a>
 				{/if}
+				<a href="/changelog" class="changelog" class:active={active("/changelog")} title={t("Was ist neu? Alle Änderungen gegenüber dem Original")}>
+					{t("Changelog")}{#if changelogSeen.value < latestChangelogId}<span class="dot" aria-label={t("neu")}></span>{/if}
+				</a>
 				<button class="lang" title={t("Sprache wechseln")} onclick={() => session.setLang(i18n.lang === "de" ? "en" : "de")}>{i18n.lang === "de" ? "EN" : "DE"}</button>
 				<button class="theme" title={t("Hell/Dunkel")} onclick={() => (darkTheme.value = !darkTheme.value)}>{darkTheme.value ? "☀" : "☾"}</button>
 			</nav>
@@ -73,6 +77,15 @@
 </div>
 
 <style lang="scss">
+	.dot {
+		display: inline-block;
+		width: 7px;
+		height: 7px;
+		margin-left: 4px;
+		border-radius: 50%;
+		background-color: var(--primary);
+		vertical-align: super;
+	}
 	.badge {
 		display: inline-block;
 		min-width: 18px;

@@ -110,6 +110,12 @@ Site side:
   - only for tabs linked to an own factory; saves once a change has been unsaved for that long;
   - the save rate limit is 300/h.
 
+## Changelog
+
+`/changelog` lists what this site adds to the original (base `c008042`), newest first, in German and English. The entries live in
+`upstream/ui/src/lib/community/changelog.ts` (texts in both languages there, not in en.json). For a user-visible change, add an entry with
+the next `id`: the "Changelog" buttons (editor bar, community menu) show a dot until the visitor has opened the page.
+
 ## Deploy
 
 1. `bash build-release.sh` -> `release.zip`, `release.sha256`

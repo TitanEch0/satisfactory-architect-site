@@ -1,0 +1,129 @@
+// What this site (satisfactory.example.com) adds to the original Satisfactory Architect, newest first.
+// Shown on /changelog; the buttons in the editor bar and the community menu get a dot until the newest entry was seen.
+// Texts are kept here in both languages (not in en.json) because they are long and only used on that page.
+import { LocalStorageState } from "$lib/localStorageState.svelte";
+
+export interface Text {
+	de: string;
+	en: string;
+}
+
+export interface ChangelogEntry {
+	/** increasing number; the newest entry has the highest */
+	id: number;
+	/** ISO date */
+	date: string;
+	title: Text;
+	items: Text[];
+}
+
+/** the original this site is based on */
+export const BASE = {
+	name: "Satisfactory Architect",
+	author: "Arthur Heitmann",
+	url: "https://github.com/ArthurHeitmann/satisfactory-architect",
+	commit: "c008042",
+	date: "2026-03-03",
+};
+
+export const CHANGELOG: ChangelogEntry[] = [
+	{
+		id: 8,
+		date: "2026-12-08",
+		title: { de: "Versionen, Kommentare, Merkliste, Folgen und mehr", en: "Versions, comments, bookmarks, following and more" },
+		items: [
+			{ de: "Versionsverlauf: Beim Speichern bleibt der vorherige Stand erhalten (höchstens einer alle 10 Minuten). Ältere Stände lassen sich unter „Versionen“ herunterladen oder wiederherstellen.", en: "Version history: saving keeps the previous state (at most one every 10 minutes). Older states can be downloaded or restored under \"Versions\"." },
+			{ de: "Spielversion und Tags (z. B. „Early Game“, „Kompakt“, „Züge“) beim Speichern; die Community-Liste lässt sich danach filtern.", en: "Game version and tags (e.g. \"Early game\", \"Compact\", \"Trains\") when saving; the community list can be filtered by them." },
+			{ de: "„Basiert auf …“: Eine gespeicherte Kopie einer öffentlichen Factory verlinkt das Original, das Original zeigt seine Weiterentwicklungen.", en: "\"Based on …\": a saved copy of a public factory links the original, and the original shows the factories built on it." },
+			{ de: "Kommentare unter öffentlichen Factories – bearbeiten, löschen und melden.", en: "Comments under public factories – edit, delete and report them." },
+			{ de: "Merkliste: Factories mit „🔖 Merken“ speichern, zu finden unter „Meine Factories“ → „Gemerkt“.", en: "Bookmarks: keep factories with \"🔖 Bookmark\", found under \"My factories\" → \"Bookmarked\"." },
+			{ de: "Erstellern folgen: Neue Factories erscheinen im Feed, mit Hinweiszahl im Menü.", en: "Follow creators: their new factories show up in the feed, with a counter in the menu." },
+			{ de: "Gemeinsame Sitzung: Teilnehmerliste; der Ersteller kann jemanden entfernen.", en: "Shared session: list of participants; the creator can remove someone." },
+			{ de: "Gemeinsame Sitzung: Der Raum gehört zur Factory des Erstellers (Speichern schreibt den gemeinsamen Stand dorthin); andere speichern eine eigene Kopie. Beim Beitreten öffnet sich ein neuer Tab, damit keine offene Factory überschrieben wird.", en: "Shared session: the room belongs to the creator's factory (saving writes the shared state there); others save their own copy. Joining opens a new tab so no open factory gets overwritten." },
+			{ de: "Datenexport: Alle Kontodaten und jede Factory als ZIP herunterladen („Meine Factories“ → „Einstellungen“ → „Meine Daten“).", en: "Data export: download all account data and every factory as a ZIP (\"My factories\" → \"Settings\" → \"My data\")." },
+			{ de: "Admin: Übersicht der aktiven Sitzungen (beenden möglich), Meldungen zu Kommentaren, Einstellungen für Spielversionen und gespeicherte Versionen.", en: "Admin: overview of active sessions (they can be ended), comment reports, settings for game versions and kept versions." },
+		],
+	},
+	{
+		id: 7,
+		date: "2026-12-08",
+		title: { de: "Grenzen für gemeinsame Sitzungen", en: "Limits for shared sessions" },
+		items: [
+			{ de: "Höchstens 4 Personen gleichzeitig pro Sitzung – im Admin-Panel änderbar, ebenso die Zahl der Sitzungen insgesamt und pro Nutzer.", en: "At most 4 people at the same time per session – adjustable in the admin panel, as is the number of sessions in total and per user." },
+			{ de: "Ist ein Raum voll, erscheint eine verständliche Meldung, und die Verbindung bleibt bestehen.", en: "When a room is full, a clear message appears and the connection stays open." },
+			{ de: "Der Verbindungsdialog hat keine Server-Einstellungen mehr; es wird immer der Server dieser Seite verwendet.", en: "The connection dialog no longer has server settings; this site's server is always used." },
+		],
+	},
+	{
+		id: 6,
+		date: "2026-12-08",
+		title: { de: "Tabs und automatisches Speichern", en: "Tabs and autosave" },
+		items: [
+			{ de: "Mehrere Factories gleichzeitig in Tabs über dem Editor öffnen und zwischen ihnen wechseln.", en: "Open several factories at once in tabs above the editor and switch between them." },
+			{ de: "Ungespeicherte Änderungen sind am Tab markiert; beim Schließen wird nachgefragt.", en: "Unsaved changes are marked on the tab; closing asks first." },
+			{ de: "Factories aus der Community oder dem Profil öffnen sich in einem neuen Tab.", en: "Factories from the community or your profile open in a new tab." },
+			{ de: "Automatisches Speichern nach einstellbarer Zeit (30 Sekunden bis 10 Minuten) – im Profil unter „Einstellungen“.", en: "Autosave after an adjustable time (30 seconds to 10 minutes) – in your profile under \"Settings\"." },
+			{ de: "Speicherstatus neben den Tabs („Gespeichert …“, „Ungespeicherte Änderungen“, „Speichert…“).", en: "Save status next to the tabs (\"Saved …\", \"Unsaved changes\", \"Saving…\")." },
+		],
+	},
+	{
+		id: 5,
+		date: "2026-12-08",
+		title: { de: "Vorschaubilder, Linkvorschau und Produkte", en: "Preview images, link previews and products" },
+		items: [
+			{ de: "Jede Factory bekommt automatisch ein Vorschaubild für Listen und Detailseite.", en: "Every factory automatically gets a preview image for lists and its detail page." },
+			{ de: "Geteilte Links zeigen in Discord, Messengern und sozialen Netzwerken eine Vorschau mit Bild und Beschreibung.", en: "Shared links show a preview with image and description in Discord, messengers and social networks." },
+			{ de: "„Was wird produziert?“: Die Endprodukte einer Factory werden erkannt und angezeigt.", en: "\"What does it produce?\": a factory's end products are detected and shown." },
+			{ de: "Community-Liste nach produziertem Item filtern.", en: "Filter the community list by the item produced." },
+		],
+	},
+	{
+		id: 4,
+		date: "2026-12-08",
+		title: { de: "Gemeinsam bearbeiten (Multi-User)", en: "Edit together (multi-user)" },
+		items: [
+			{ de: "Mehrere Personen bearbeiten eine Factory gleichzeitig – über einen eigenen Server dieser Seite.", en: "Several people edit one factory at the same time – through this site's own server." },
+			{ de: "Nur für angemeldete Nutzer; eine Sitzung startet man im Editor-Menü unter „Gemeinsam bearbeiten (Multi-User)“.", en: "Only for logged-in users; start a session in the editor menu under \"Multi-User Collaboration\"." },
+			{ de: "Einladungslinks zum Teilen; Raum-IDs werden niemandem aufgelistet.", en: "Invite links for sharing; room IDs are never listed to anyone." },
+			{ de: "Sitzungs- und Verbindungsdialoge auf Deutsch und Englisch.", en: "Session and connection dialogs in German and English." },
+		],
+	},
+	{
+		id: 3,
+		date: "2026-12-08",
+		title: { de: "Deutsch und Englisch", en: "German and English" },
+		items: [
+			{ de: "Sprachumschalter (DE/EN) im Editor und auf allen Community-Seiten.", en: "Language switch (DE/EN) in the editor and on all community pages." },
+			{ de: "Alle neuen Funktionen, Meldungen und E-Mails gibt es in beiden Sprachen.", en: "All new features, messages and e-mails are available in both languages." },
+		],
+	},
+	{
+		id: 2,
+		date: "2026-12-08",
+		title: { de: "Teilen, Bewertungen und Moderation", en: "Sharing, ratings and moderation" },
+		items: [
+			{ de: "Sichtbarkeit pro Factory: privat, per Link oder öffentlich.", en: "Visibility per factory: private, by link or public." },
+			{ de: "Öffentliche Factories mit 1–5 Sternen bewerten; Liste nach Bewertung sortieren.", en: "Rate public factories with 1–5 stars; sort the list by rating." },
+			{ de: "Rollen und Rechte für Administratoren und Moderatoren.", en: "Roles and permissions for administrators and moderators." },
+		],
+	},
+	{
+		id: 1,
+		date: "2026-12-08",
+		title: { de: "Konto, Profil und Community", en: "Account, profile and community" },
+		items: [
+			{ de: "Registrieren und anmelden – mit E-Mail-Bestätigung und „Passwort vergessen“.", en: "Register and log in – with e-mail confirmation and \"Forgot password\"." },
+			{ de: "Factories im eigenen Profil speichern (Editor-Menü oder Strg+S) und von überall wieder öffnen.", en: "Save factories in your profile (editor menu or Ctrl+S) and open them again from anywhere." },
+			{ de: "Beim Teilen Karte/Startgebiet und verwendete Mods angeben – die Mods kommen direkt von ficsit.app.", en: "When sharing, state the map/start area and the mods used – the mods come straight from ficsit.app." },
+			{ de: "Community-Liste geteilter Factories mit Suche und Filtern (Karte, Mods, Sortierung) sowie öffentliche Profile.", en: "Community list of shared factories with search and filters (map, mods, sorting) and public profiles." },
+			{ de: "Factories im Editor öffnen, einzelne Seiten in den eigenen Arbeitsbereich importieren oder als Datei herunterladen.", en: "Open factories in the editor, import single pages into your own workspace or download them as a file." },
+			{ de: "Factories melden; Admin-Übersicht zum Entfernen von Factories und Sperren von Nutzern.", en: "Report factories; admin overview for removing factories and banning users." },
+			{ de: "Konto selbst löschen, Datenschutzerklärung; die Schriftart wird von dieser Seite geladen statt von einem fremden Dienst.", en: "Delete your account yourself, privacy policy; the font is loaded from this site instead of a third-party service." },
+		],
+	},
+];
+
+export const latestChangelogId = Math.max(...CHANGELOG.map((e) => e.id));
+
+/** id of the newest entry the visitor has seen (0 = never opened the changelog) */
+export const changelogSeen = new LocalStorageState<number>("changelog-seen", 0);
