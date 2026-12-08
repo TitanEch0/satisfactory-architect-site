@@ -1,0 +1,35 @@
+node_modules
+
+# Output
+.output
+.vercel
+.netlify
+.wrangler
+/.svelte-kit
+/build
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+static/img/FactoryGame
+game_extracted
+
+.github/copilot-instructions.md
+CLAUDE.md
+
+# E2E test artifacts
+e2e/failure-reports/
+e2e/recordings/
+/test-results/
+/playwright-report/
