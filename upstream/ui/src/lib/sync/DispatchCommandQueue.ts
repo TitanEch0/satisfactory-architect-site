@@ -60,6 +60,11 @@ export class DispatchCommandQueue {
 		}
 	}
 
+	/** example.com: nothing waiting to be sent (the sync check only compares page lists then) */
+	isIdle(): boolean {
+		return this.queue.length === 0 && this.flushTimeout === null;
+	}
+
 	enqueue(command: Command, triggerFlush: boolean = true): void {
 		this.queue = this.deduplicateQueueForCommand(command);
 		this.queue.push(command);

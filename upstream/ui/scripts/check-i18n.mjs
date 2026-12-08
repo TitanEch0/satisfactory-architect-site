@@ -11,6 +11,7 @@ const sources = [
 	"src/lib/components/PageView/PropertiesToolbar.svelte",
 	"src/lib/components/OverlayLayer/ConnectionOverlay.svelte",
 	"src/lib/components/OverlayLayer/ReconnectOverlay.svelte",
+	"src/lib/components/PageView/ConnectionStatus.svelte",
 ];
 
 function files(p) {

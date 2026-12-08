@@ -70,6 +70,10 @@ Site side:
   "Beenden" closes a room for good. PHP calls the collab server's `/internal/rooms` (`social.php` → `collab_internal()`, header
   `X-Internal-Auth` = HMAC("internal-api", collab_secret); optional `collab_internal_url` in config, default `http://127.0.0.1:38471`).
 
+- **Sync safety** (`lib/sync/ServerConnection.svelte.ts`): incoming and outgoing WebSocket messages keep their order (promise chains;
+  compression is async). Heartbeats from our server carry the room's page ids (`sa_pages`); when they differ from the editor's pages for
+  3 heartbeats while nothing of ours is in flight, `ConnectionStatus.svelte` shows "Neu synchronisieren" (`resync()` = rejoin with download).
+
 ## Community extras (schema v6, `backend/app/social.php`)
 
 - **Version history**: every data save keeps the overwritten state in `factory_revisions` (at most one per 10 min, always on restore,

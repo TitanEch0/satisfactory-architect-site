@@ -60,6 +60,18 @@ export class ServerConnection {
 	public get lastError() { return this._lastError; }
 	private _otherClients: ClientPresence[] = $state([]);
 	public get otherClients() { return this._otherClients; }
+	/**
+	 * example.com: the server's page list (sent with every heartbeat) has differed from ours for several heartbeats
+	 * while nothing of ours was in flight – the editor offers to load the session's state again.
+	 */
+	private _outOfSync = $state(false);
+	public get outOfSync() { return this._outOfSync; }
+	private syncMismatches = 0;
+	private lastCommandsSentAt = 0;
+	/** example.com: incoming and outgoing messages keep their order (compression is async and would reorder them) */
+	private incomingQueue: Promise<void> = Promise.resolve();
+	private outgoingQueue: Promise<void> = Promise.resolve();
+	private appState: AppState;
 
 	private ws: WebSocket | null = null;
 	private wsCompressionMiddleware: WebSocketMessageMiddleware;
@@ -96,6 +108,7 @@ export class ServerConnection {
 		private onStateDownloaded: (state: any) => void,
 	) {
 		this.idGen = appState.idGen;
+		this.appState = appState;
 
 		const compressionService = new CompressionService();
 		compressionService.registerProvider(new ZstdCompressionProvider());
@@ -154,7 +167,12 @@ export class ServerConnection {
 		this.ws = new WebSocket(this._serverUrl, collabAuth.protocols(this._serverUrl));
 		this.ws.binaryType = "arraybuffer";
 		this.ws.onopen = () => this.ws?.send(this.wsCompressionMiddleware.sendInit());
-		this.ws.onmessage = (event) => this.onWsMessage(event);
+		const ws = this.ws;
+		this.ws.onmessage = (event) => {
+			this.incomingQueue = this.incomingQueue
+				.then(() => (this.ws === ws ? this.onWsMessage(event) : undefined))
+				.catch((e) => console.error("Error handling server message:", e));
+		};
 		this.ws.onclose = () => this.disconnect();
 		this.ws.onerror = (e) => {
 			console.error("WebSocket error:", e);
@@ -191,6 +209,8 @@ export class ServerConnection {
 		this._ownUserId = null;
 		this._roomId = null;
 		this._otherClients = [];
+		this._outOfSync = false;
+		this.syncMismatches = 0;
 		this.idGen.removePrefix();
 		this.clearTaskTimeout();
 		this.clearHeartbeat();
@@ -294,8 +314,43 @@ export class ServerConnection {
 	}
 
 	async sendMessage(message: ClientMessage): Promise<void> {
-		const preparedMessage = await this.wsCompressionMiddleware.prepareOutgoingMessage(message);
-		this.ws?.send(preparedMessage);
+		const ws = this.ws;
+		const send = this.outgoingQueue.then(async () => {
+			const preparedMessage = await this.wsCompressionMiddleware.prepareOutgoingMessage(message);
+			if (this.ws === ws) ws?.send(preparedMessage);
+		});
+		this.outgoingQueue = send.catch(() => {});
+		await send;
+	}
+
+	/** example.com: leaves the room and joins it again, downloading the session's current state */
+	resync(): void {
+		if (this.state !== ServerConnectionState.InRoom) return;
+		this.intentionalDisconnect();
+		this.isExpectedDisconnect = false;
+		this.reconnect();
+	}
+
+	private checkSync(serverPages: unknown): void {
+		if (!Array.isArray(serverPages) || this.state !== ServerConnectionState.InRoom) return;
+		// only compare while nothing of ours is on its way (and our last commands had time to come back in the heartbeat)
+		if (!this.dispatchCommandQueue.isIdle() || this.isUpdatingState || Date.now() - this.lastCommandsSentAt < 3000) {
+			this.syncMismatches = 0;
+			return;
+		}
+		const mine = this.appState.pages.map((p) => p.id).sort();
+		const theirs = [...serverPages].map(String).sort();
+		const same = mine.length === theirs.length && mine.every((id, i) => id === theirs[i]);
+		if (same) {
+			this.syncMismatches = 0;
+			this._outOfSync = false;
+			return;
+		}
+		this.syncMismatches++;
+		if (this.syncMismatches >= 3 && !this._outOfSync) {
+			console.warn("Page list differs from the session:", { mine, theirs });
+			this._outOfSync = true;
+		}
 	}
 
 	private handleWelcomeMessage(message: WelcomeMessage): void {
@@ -373,6 +428,7 @@ export class ServerConnection {
 		this.lastReceivedHeartbeat = Date.now();
 		this._otherClients = message.clients;
 		this.idGen.replaceFromJsonIfHigher(message.highestIdCounter);
+		this.checkSync((message as HeartbeatResponseMessage & { sa_pages?: unknown }).sa_pages);
 	}
 
 	/**
@@ -477,6 +533,7 @@ export class ServerConnection {
 	}
 
 	private async sendCommands(commands: Command[]): Promise<void> {
+		this.lastCommandsSentAt = Date.now();
 		await this.sendMessage({
 			type: "command_batch",
 			commands,

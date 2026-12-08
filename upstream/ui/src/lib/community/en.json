@@ -1005,5 +1005,7 @@
 	"{n} erledigt.": "{n} done.",
 	"{users} Nutzer · {factories} Factories · {sessions} Anmeldungen": "{users} users · {factories} factories · {sessions} sign-ins",
 	"Ändert sich Name, E-Mail oder Profiltext, bekommt der Nutzer eine Sicherheits-E-Mail.": "If the name, e-mail or profile text changes, the user gets a security e-mail.",
-	"Aufrufe insgesamt: {views} · im Editor geöffnet: {copies}×.": "Views in total: {views} · opened in the editor: {copies}×."
+	"Aufrufe insgesamt: {views} · im Editor geöffnet: {copies}×.": "Views in total: {views} · opened in the editor: {copies}×.",
+	"Deine Seiten weichen von der gemeinsamen Sitzung ab.": "Your pages differ from the shared session.",
+	"Neu synchronisieren": "Resync"
 }
