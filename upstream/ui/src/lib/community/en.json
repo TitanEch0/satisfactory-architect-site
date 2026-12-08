@@ -1190,5 +1190,11 @@
 	"Keine passende Vorlage.": "No matching template.",
 	"Leere Seite": "Empty page",
 	"Starte mit einer fertigen Vorlage oder lass dir eine Produktionskette planen. Oder füge mit Rechtsklick selbst Maschinen hinzu.": "Start with a ready-made template or let the planner build a production chain. Or add machines yourself with a right-click.",
-	"Vorlage wählen": "Choose a template"
+	"Vorlage wählen": "Choose a template",
+	"Takt {clock} – {n} Maschinen": "Clock {clock} – {n} machines",
+	"Takt": "Clock",
+	"gemischt": "mixed",
+	"Takt der Maschinen (1–250 %). Die Menge pro Minute bleibt gleich, die Anzahl der Maschinen und der Strom ändern sich.": "Clock speed of the machines (1–250 %). The rate per minute stays the same, the number of machines and the power change.",
+	"Ganze Maschinen (Takt anpassen)": "Whole machines (adjust clock)",
+	"Takt auf 100 % zurücksetzen": "Reset clock to 100 %"
 }

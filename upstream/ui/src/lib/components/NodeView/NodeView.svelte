@@ -13,6 +13,7 @@
 	import { blockStateChanges, globals, unblockStateChanges } from "../../datamodel/globals.svelte";
 	import TextNoteNodeView from "./TextNoteNodeView.svelte";
 	import PowerOutputNodeView from "$lib/community/PowerOutputNodeView.svelte";
+	import { clockPercent, supportsClock, wholeMachinesClock } from "$lib/community/clock";
 	import { connectConsumers, createOutputFor, isConsumer, isGenerator, linkGenerators, outputOfGenerator, powerOutputs, powerSources, samePowerSource } from "$lib/community/power";
 	import { type ServerConnection } from "$lib/sync/ServerConnection.svelte";
 	
@@ -162,6 +163,27 @@
 					label: t("Vom Strom-Ausgang trennen"),
 					icon: "delete",
 					onClick: () => linkGenerators(page, null, ids),
+				});
+			}
+		}
+		// example.com: clock speed – whole machines (same throughput, lower clock) or back to 100 %
+		if (supportsClock(node.properties)) {
+			const machines = (isSelected && selectedCount > 1
+				? [...page.selectedNodes].map((id) => page.nodes.get(id)).filter((n): n is GraphNode => !!n && supportsClock(n.properties))
+				: [node]).map((n) => n.properties as GraphNodeProductionProperties);
+			const rounding = machines.map((p) => [p, wholeMachinesClock(p)] as const).filter(([, c]) => c !== null);
+			if (rounding.length > 0) {
+				items.push({
+					label: t("Ganze Maschinen (Takt anpassen)"),
+					icon: "infinity",
+					onClick: () => { for (const [p, c] of rounding) p.clockSpeed = c!; },
+				});
+			}
+			if (machines.some((p) => Math.abs(clockPercent(p) - 100) > 1e-6)) {
+				items.push({
+					label: t("Takt auf 100 % zurücksetzen"),
+					icon: "refresh",
+					onClick: () => { for (const p of machines) p.clockSpeed = 100; },
 				});
 			}
 		}

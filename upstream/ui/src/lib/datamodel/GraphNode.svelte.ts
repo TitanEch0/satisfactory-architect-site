@@ -53,6 +53,11 @@ export interface GraphNodeProductionProperties {
 	autoMultiplier: boolean;
 	resourceJoints: ResourceJointInfo[];
 	customColor?: string;
+	/**
+	 * example.com: clock speed in percent (1–250, default 100) of recipe, extraction and power nodes. `multiplier` stays
+	 * the throughput factor; machines = multiplier / (clockSpeed / 100).
+	 */
+	clockSpeed?: number;
 	/** example.com: where a power consuming building takes its power from (null = not connected) */
 	powerSource?: PowerSourceRef | null;
 }

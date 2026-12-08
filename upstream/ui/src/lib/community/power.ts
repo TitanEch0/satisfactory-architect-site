@@ -6,6 +6,7 @@ import type { GraphNode, PowerSourceRef } from "$lib/datamodel/GraphNode.svelte"
 import { buildingName } from "./gameNames";
 import { formatPower } from "$lib/utilties";
 import { t } from "./i18n.svelte";
+import { consumptionFactor, machineCount } from "./clock";
 
 /** game icon for power (lightning stencil), tinted yellow where it is shown (class "power-icon") */
 export const POWER_ICON = "IconDesc_PowerStencil";
@@ -92,10 +93,10 @@ export function pagePower(page: GraphPage, seen: Set<string> = new Set()): PageP
 			const r = db.recipes[d.recipeClassName];
 			cls = r?.producedIn;
 			const b = cls ? db.buildings[cls] : undefined;
-			mw = -(r?.customPowerConsumption ? r.customPowerConsumption.average : (b?.powerConsumption ?? 0)) * m;
+			mw = -(r?.customPowerConsumption ? r.customPowerConsumption.average : (b?.powerConsumption ?? 0)) * m * consumptionFactor(p);
 		} else if (d.type === "extraction") {
 			cls = d.buildingClassName;
-			mw = -(db.buildings[cls]?.powerConsumption ?? 0) * m;
+			mw = -(db.buildings[cls]?.powerConsumption ?? 0) * m * consumptionFactor(p);
 		} else if (d.type === "power-production") {
 			cls = d.powerBuildingClassName;
 			const b = db.buildings[cls];
@@ -104,7 +105,7 @@ export function pagePower(page: GraphPage, seen: Set<string> = new Set()): PageP
 		if (!cls || mw === 0) continue;
 		const b = db.buildings[cls];
 		const row = rows.get(cls) ?? { c: cls, name: b ? buildingName(b.className, b.displayName) : cls, icon: b?.icon ?? "", count: 0, mw: 0 };
-		row.count += m;
+		row.count += machineCount(p);
 		row.mw += mw;
 		rows.set(cls, row);
 		if (mw < 0) use -= mw;
@@ -273,7 +274,7 @@ export function isConsumer(node: GraphNode | undefined): boolean {
 /** MW the buildings of a node draw (× count) */
 export function consumerPower(node: GraphNode): number {
 	const p = node.properties;
-	return p.type === "production" ? unitConsumption(node) * (Number(p.multiplier) || 0) : 0;
+	return p.type === "production" ? unitConsumption(node) * (Number(p.multiplier) || 0) * consumptionFactor(p) : 0;
 }
 
 export interface FactoryPowerExport {

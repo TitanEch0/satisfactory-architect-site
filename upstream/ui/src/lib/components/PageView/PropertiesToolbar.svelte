@@ -19,6 +19,7 @@
 	import type { ContextMenuItem } from "$lib/EventStream.svelte";
 	import { collabAuth } from "$lib/community/collab.svelte";
 	import { i18n, t } from "$lib/community/i18n.svelte";
+	import { clampClock, clockPercent, consumptionFactor, machineCount, supportsClock } from "$lib/community/clock";
 
 	interface Props {
 		page: GraphPage;
@@ -164,14 +165,50 @@
 			});
 		}
 		if (Object.values(initialNodeMultipliers).length === 1) {
+			// example.com: one machine node – the field is its machine count (multiplier = machines × clock speed)
 			const firstId = Object.keys(initialNodeMultipliers)[0];
-			nodesMultiplier = initialNodeMultipliers[firstId];
-			initialNodeMultipliers[firstId] = 1.0;
+			const props = untrack(() => page.nodes.get(firstId)?.properties);
+			const c = clockPercent(props as GraphNodeProductionProperties | undefined) / 100;
+			nodesMultiplier = initialNodeMultipliers[firstId] / c;
+			initialNodeMultipliers[firstId] = c;
+			singleMachine = supportsClock(props as GraphNodeProductionProperties | undefined);
 		} else {
+			singleMachine = false;
 			nodesMultiplier = 1.0;
 		}
 	});
 	let nodesMultiplier: number = $state(1.0);
+	/** exactly one machine node selected: the multiplier field shows its machine count */
+	let singleMachine = $state(false);
+
+	// example.com: clock speed of the selected machines (keeps their throughput, changes the machine count)
+	const clockNodes = $derived(
+		selectedNodes
+			.map((n) => n.properties)
+			.filter((p): p is GraphNodeProductionProperties => supportsClock(p as GraphNodeProductionProperties)),
+	);
+	const aggClock = $derived(aggregateValues(clockNodes, (p) => clockPercent(p), () => {}));
+	let clockDraft = $state("");
+	$effect(() => {
+		const v = aggClock.value;
+		clockDraft = v === undefined ? "" : String(Math.round(v * 100) / 100);
+	});
+	function applyClock(value: string) {
+		const parsed = parseFloatExpr(value.replace("%", "").trim(), false);
+		if (isNaN(parsed) || parsed <= 0) {
+			clockDraft = aggClock.value === undefined ? "" : String(Math.round(aggClock.value * 100) / 100);
+			return;
+		}
+		const clock = clampClock(parsed);
+		for (const p of clockNodes) p.clockSpeed = clock;
+		clockDraft = String(Math.round(clock * 100) / 100);
+		// the single-node machine field follows (same throughput, other machine count)
+		if (singleMachine && clockNodes.length === 1) {
+			const id = Object.keys(initialNodeMultipliers)[0];
+			initialNodeMultipliers[id] = clock / 100;
+			nodesMultiplier = (clockNodes[0].multiplier ?? 0) / (clock / 100);
+		}
+	}
 	function setNodesMultiplier(value: number) {
 		nodesMultiplier = value;
 		for (const nodeId of page.selectedNodes.values()) {
@@ -198,6 +235,9 @@
 		icon: string;
 		count: number;
 		variablePowerRecipes: number[];
+		/** MW used / produced by all of them (with clock speed) */
+		consumed: number;
+		produced: number;
 	}
 	const usedBuildings: UsedBuilding[] = $derived.by(() => {
 		const used: Record<string, UsedBuilding> = {};
@@ -212,7 +252,7 @@
 					buildingClassName = recipe?.producedIn;
 					variablePower = recipe?.customPowerConsumption?.max;
 					if (variablePower) {
-						variablePower *= node.properties.multiplier;
+						variablePower *= node.properties.multiplier * consumptionFactor(node.properties);
 					}
 					break;
 				case "extraction":
@@ -223,7 +263,8 @@
 					break;
 			}
 			if (buildingClassName) {
-				const count = node.properties.multiplier;
+				// example.com: machines, not the throughput factor; power with the clock speed
+				const count = machineCount(node.properties);
 				if (!used[buildingClassName]) {
 					const building = satisfactoryDatabase.buildings[buildingClassName];
 					if (!building)
@@ -234,8 +275,13 @@
 						icon: building.icon,
 						count: 0,
 						variablePowerRecipes: [],
+						consumed: 0,
+						produced: 0,
 					};
 				}
+				const b = satisfactoryDatabase.buildings[buildingClassName];
+				used[buildingClassName].consumed += (b?.powerConsumption ?? 0) * node.properties.multiplier * consumptionFactor(node.properties);
+				used[buildingClassName].produced += (b?.powerProduction ?? 0) * node.properties.multiplier;
 				if (variablePower) {
 					used[buildingClassName].variablePowerRecipes.push(variablePower);
 				}
@@ -249,11 +295,8 @@
 		let powerProduced = 0;
 		for (const usedBuilding of usedBuildings) {
 			if (usedBuilding.variablePowerRecipes.length === 0) {
-				const building = satisfactoryDatabase.buildings[usedBuilding.buildingClassName];
-				if (building) {
-					powerConsumed += building.powerConsumption * usedBuilding.count;
-					powerProduced += building.powerProduction * usedBuilding.count;
-				}
+				powerConsumed += usedBuilding.consumed;
+				powerProduced += usedBuilding.produced;
 			} else {
 				for (const recipeVariablePower of usedBuilding.variablePowerRecipes) {
 					powerConsumed += recipeVariablePower;
@@ -510,7 +553,7 @@
 	])}
 	{#if hasProductionNodesSelected}
 		<div class="option-group">
-			<div class="title">{t("Multiplikator")}</div>
+			<div class="title">{singleMachine ? t("Maschinen") : t("Multiplikator")}</div>
 			<input
 				class="multiplier-input"
 				value={floatToString(nodesMultiplier, 4)}
@@ -528,6 +571,29 @@
 					onMultiplierChange(value, true);
 				}}
 			/>
+		</div>
+	{/if}
+	{#if aggClock.hasValues}
+		<div class="option-group" data-tooltip={t("Takt der Maschinen (1–250 %). Die Menge pro Minute bleibt gleich, die Anzahl der Maschinen und der Strom ändern sich.")} data-tooltip-position="bottom">
+			<div class="title">{t("Takt")}</div>
+			<input
+				class="multiplier-input clock-input"
+				list="clock-presets"
+				placeholder={t("gemischt")}
+				bind:value={clockDraft}
+				onkeydown={(e) => {
+					if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+				}}
+				onblur={(e) => applyClock((e.target as HTMLInputElement).value)}
+			/>
+			<span class="unit">%</span>
+			<datalist id="clock-presets">
+				<option value="50"></option>
+				<option value="100"></option>
+				<option value="150"></option>
+				<option value="200"></option>
+				<option value="250"></option>
+			</datalist>
 		</div>
 	{/if}
 	{#if aggCustomColor.hasValues}

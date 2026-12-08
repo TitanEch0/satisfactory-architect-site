@@ -28,6 +28,16 @@ export const BASE = {
 
 export const CHANGELOG: ChangelogEntry[] = [
 	{
+		id: 17,
+		date: "2026-12-08",
+		title: { de: "Takt der Maschinen (Übertakten bis 250 %)", en: "Clock speed of machines (overclocking up to 250 %)" },
+		items: [
+			{ de: "Die Zahl an einer Maschine ist die Anzahl der Maschinen. Neu ist der Takt (1–250 %, Standard 100 %): in der Leiste oben unter „Takt“, auch für mehrere ausgewählte Maschinen.", en: "The number on a machine is the number of machines. New is the clock speed (1–250 %, default 100 %): in the bar at the top under \"Clock\", also for several selected machines." },
+			{ de: "Die Menge pro Minute bleibt gleich – bei höherem Takt braucht man weniger Maschinen, die aber mehr Strom ziehen (Formel aus Version 1.0). Ein Abzeichen am Knoten zeigt den Takt.", en: "The rate per minute stays the same – a higher clock needs fewer machines that draw more power (formula of version 1.0). A badge on the node shows the clock speed." },
+			{ de: "Rechtsklick: „Ganze Maschinen (Takt anpassen)“ macht aus z. B. 2,4 Maschinen 3 Maschinen mit 80 %.", en: "Right-click: \"Whole machines (adjust clock)\" turns e.g. 2.4 machines into 3 machines at 80 %." },
+		],
+	},
+	{
 		id: 16,
 		date: "2026-12-08",
 		title: { de: "Standard-Vorlagen für den Einstieg", en: "Standard templates for an easy start" },

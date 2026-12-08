@@ -7,6 +7,7 @@
 	import { satisfactoryDatabase as db } from "$lib/satisfactoryDatabase";
 	import { t } from "./i18n.svelte";
 	import { buildingName } from "./gameNames";
+	import { machineCount } from "./clock";
 	import { exportPool, generatorPower, linkedGenerators, linkGenerators, poolBreakdown, powerConnectorSlots, POWER_ICON, signedPower } from "./power";
 	import SfIconView from "$lib/components/SFIconView.svelte";
 	import { getContext } from "svelte";
@@ -43,7 +44,7 @@
 			const p = g.properties;
 			if (p.type !== "production" || p.details.type !== "power-production") continue;
 			const c = p.details.powerBuildingClassName;
-			counts.set(c, (counts.get(c) ?? 0) + (Number(p.multiplier) || 0));
+			counts.set(c, (counts.get(c) ?? 0) + machineCount(p));
 		}
 		return [...counts].map(([c, n]) => `${floatToString(n, 2)} × ${buildingName(c, db.buildings[c]?.displayName ?? c)}`).join(", ");
 	});

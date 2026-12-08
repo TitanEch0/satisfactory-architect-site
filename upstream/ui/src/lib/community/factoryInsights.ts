@@ -4,6 +4,7 @@
 //  - stats: power use/production and the raw resources (mined or fed in), like the editor's own summary
 //  - drawPage: the same drawing for the read-only viewer (/ansehen/<id>)
 import { satisfactoryDatabase } from "$lib/satisfactoryDatabase";
+import { clockPercent, consumptionFactor, machineCount } from "./clock";
 import { resourceJointNodeRadius, splitterMergerNodeRadius, productionNodeIconSize } from "$lib/datamodel/constants";
 import type { FactoryStats, ProductRef } from "./api";
 import { buildingName, partName, recipeName } from "./gameNames";
@@ -86,7 +87,7 @@ export function computeStats(appJson: Json): FactoryStats {
 				if (!recipe) continue;
 				if (recipe.className.startsWith("Recipe_Alternate_")) alts.add(recipe.className);
 				const building = satisfactoryDatabase.buildings[recipe.producedIn];
-				powerUse += recipe.customPowerConsumption ? recipe.customPowerConsumption.max * m : (building?.powerConsumption ?? 0) * m;
+				powerUse += (recipe.customPowerConsumption ? recipe.customPowerConsumption.max * m : (building?.powerConsumption ?? 0) * m) * consumptionFactor(p);
 				for (const joint of p.resourceJoints ?? []) {
 					if (joint.type !== "input") continue;
 					const jointNode = nodes[joint.id];
@@ -98,7 +99,7 @@ export function computeStats(appJson: Json): FactoryStats {
 			} else if (d?.type === "extraction") {
 				const building = satisfactoryDatabase.buildings[d.buildingClassName];
 				const extractor = satisfactoryDatabase.extractionBuildings[d.buildingClassName];
-				powerUse += (building?.powerConsumption ?? 0) * m;
+				powerUse += (building?.powerConsumption ?? 0) * m * consumptionFactor(p);
 				if (extractor) add(d.partClassName, extractor.baseProductionRate * (extractor.supportsPurity ? (d.purityModifier ?? 1) : 1) * m);
 			} else if (d?.type === "power-production") {
 				const building = satisfactoryDatabase.buildings[d.powerBuildingClassName];
@@ -121,7 +122,7 @@ export interface BuildingRow {
 	c: string;
 	name: string;
 	icon: string | null;
-	/** sum of the multipliers (fractions = underclocked machines) */
+	/** number of machines (fractions = one machine runs slower) */
 	count: number;
 	/** MW for all of them */
 	power: number;
@@ -149,22 +150,25 @@ export function buildingList(appJson: Json): BuildingRow[] {
 			if (p?.type !== "production") continue;
 			const d = p.details;
 			const m = Number(p.multiplier) || 0;
+			// machines (with the clock speed) and their power
+			const n = machineCount(p);
+			const f = consumptionFactor(p);
 			if (d?.type === "recipe") {
 				const r = satisfactoryDatabase.recipes[d.recipeClassName];
 				if (!r) continue;
 				const b = satisfactoryDatabase.buildings[r.producedIn];
-				add(r.producedIn, recipeName(r.className, r.recipeDisplayName), m, r.customPowerConsumption ? r.customPowerConsumption.max * m : (b?.powerConsumption ?? 0) * m);
+				add(r.producedIn, recipeName(r.className, r.recipeDisplayName), n, (r.customPowerConsumption ? r.customPowerConsumption.max * m : (b?.powerConsumption ?? 0) * m) * f);
 			} else if (d?.type === "extraction") {
 				const b = satisfactoryDatabase.buildings[d.buildingClassName];
 				const partDef = satisfactoryDatabase.parts[d.partClassName];
 				const part = partDef ? partName(partDef.className, partDef.displayName) : d.partClassName;
 				const purity = d.purityModifier === 0.5 ? ` (${t("unrein")})` : d.purityModifier === 2 ? ` (${t("rein")})` : "";
-				add(d.buildingClassName, part + purity, m, (b?.powerConsumption ?? 0) * m);
+				add(d.buildingClassName, part + purity, n, (b?.powerConsumption ?? 0) * m * f);
 			} else if (d?.type === "power-production") {
 				const b = satisfactoryDatabase.buildings[d.powerBuildingClassName];
 				const fuelDef = satisfactoryDatabase.parts[d.fuelClassName];
 				const fuel = fuelDef ? partName(fuelDef.className, fuelDef.displayName) : d.fuelClassName;
-				add(d.powerBuildingClassName, fuel, m, -(b?.powerProduction ?? 0) * m + (b?.powerConsumption ?? 0) * m);
+				add(d.powerBuildingClassName, fuel, n, -(b?.powerProduction ?? 0) * m + (b?.powerConsumption ?? 0) * m);
 			}
 		}
 	}
@@ -191,7 +195,7 @@ export function summarize(appJson: Json): SaveSummary {
 		const nodes = Object.values(page.nodes ?? {}) as Json[];
 		for (const n of nodes) {
 			const p = n.properties;
-			if (p?.type === "production" && ["recipe", "extraction", "power-production"].includes(p.details?.type)) buildings += Math.max(0, Number(p.multiplier) || 0);
+			if (p?.type === "production" && ["recipe", "extraction", "power-production"].includes(p.details?.type)) buildings += Math.max(0, machineCount(p));
 		}
 		return { id: String(page.id), name: String(page.name ?? ""), nodes: nodes.length, buildings: Math.ceil(buildings) };
 	});
@@ -325,7 +329,10 @@ function nodeLabel(p: Json): string {
 	const m = Number(p.multiplier) || 0;
 	const d = p.details;
 	if (d?.type === "factory-input" || d?.type === "factory-output") return `${Math.round(m * 100) / 100}/min`;
-	if (d?.type === "recipe" || d?.type === "extraction" || d?.type === "power-production") return `×${Math.round(m * 100) / 100}`;
+	if (d?.type === "recipe" || d?.type === "extraction" || d?.type === "power-production") {
+		const clock = clockPercent(p);
+		return `×${Math.round(machineCount(p) * 100) / 100}${Math.abs(clock - 100) > 1e-6 ? ` @${Math.round(clock)}%` : ""}`;
+	}
 	return "";
 }
 

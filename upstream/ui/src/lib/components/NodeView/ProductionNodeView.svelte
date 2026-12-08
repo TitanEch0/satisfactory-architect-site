@@ -10,6 +10,7 @@
 	} from "$lib/community/power";
 	import type { PowerSourceRef } from "../../datamodel/GraphNode.svelte";
 	import { getContext } from "svelte";
+	import { clockPercent, formatClock, machineCount, supportsClock } from "$lib/community/clock";
 	import type { EventStream } from "$lib/EventStream.svelte";
 	import { t } from "$lib/community/i18n.svelte";
 	import { resourceJointNodeRadius } from "$lib/datamodel/constants";
@@ -254,10 +255,14 @@
 
 	$effect(() => node.reorderRecipeJoints(page));
 
+	// example.com: the number on a machine is the machine count; the multiplier behind it is machines × clock speed
+	const hasClock = $derived(supportsClock(node.properties));
+	const clock = $derived(clockPercent(node.properties));
+
 	function onMultiplierChange(value: string, isEnter: boolean) {
 		const parsedValue = parseFloatExpr(value, !isEnter);
 		if (!isNaN(parsedValue)) {
-			node.properties.multiplier = parsedValue;
+			node.properties.multiplier = parsedValue * (clock / 100);
 		}
 	}
 </script>
@@ -292,11 +297,17 @@
 			height={10}
 			isEditable={!node.properties.autoMultiplier}
 			fontSize={12}
-			value={floatToString(node.properties.multiplier, 3)}
+			value={floatToString(hasClock ? machineCount(node.properties) : node.properties.multiplier, 3)}
 			onChange={(value) => onMultiplierChange(value, false)}
 			onEnter={(value) => onMultiplierChange(value, true)}
 			textAlign="right"
 		/>
+	{/if}
+	{#if hasClock && Math.abs(clock - 100) > 1e-6}
+		<text class="clock-badge" class:over={clock > 100} x={productionNodeIconSize / 2 + 4} y={-productionNodeIconSize / 2 + 2} text-anchor="end">
+			<title>{t("Takt {clock} – {n} Maschinen", { clock: formatClock(clock), n: floatToString(machineCount(node.properties), 3) })}</title>
+			{Math.round(clock * 10) / 10}%
+		</text>
 	{/if}
 	{#if inputLine}
 		<g class="power-link-group">
@@ -414,6 +425,17 @@
 		stroke-dasharray: 6 5;
 		opacity: 0.8;
 		pointer-events: none;
+	}
+	.clock-badge {
+		font-size: 11px;
+		font-weight: 700;
+		fill: #7fb8e6;
+		paint-order: stroke;
+		stroke: var(--node-background-color);
+		stroke-width: 3px;
+		&.over {
+			fill: #f0a040;
+		}
 	}
 	.power-link-hit {
 		fill: none;
