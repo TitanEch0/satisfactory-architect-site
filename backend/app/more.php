@@ -287,7 +287,7 @@ function h_challenge_vote(string $id): never
     if ($entry === null) {
         fail(404, 'Diese Factory nimmt nicht teil.');
     }
-    if ((int) $entry['user_id'] === (int) $u['id']) {
+    if ((int) $entry['user_id'] === (int) $u['id'] || can_edit($f, $u)) {
         fail(403, 'Für die eigene Einreichung kannst du nicht stimmen.');
     }
     rate_limit('vote:' . $u['id'], 60, 3600);
@@ -575,6 +575,7 @@ function h_2fa_login(): never
         fail(400, 'Die Anmeldung ist abgelaufen. Bitte melde dich erneut an.');
     }
     rate_limit('2fa-user:' . $t['user_id'], 10, 900);
+    rate_limit('2fa-user-day:' . $t['user_id'], 40, 86400);
     $u = row('SELECT * FROM users WHERE id = ?', [$t['user_id']]);
     if ($u === null || !second_factor_ok($u, (string) ($b['code'] ?? ''))) {
         fail(401, 'Der Code stimmt nicht.');

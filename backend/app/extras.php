@@ -353,8 +353,9 @@ function collection_out(array $c, ?array $viewer): array
 {
     $count = (int) q('SELECT COUNT(*) FROM collection_items WHERE collection_id = ?', [$c['id']])->fetchColumn();
     $cover = row("SELECT f.public_id, f.thumb_version FROM collection_items ci JOIN factories f ON f.id = ci.factory_id
-        WHERE ci.collection_id = ? AND f.thumb_version IS NOT NULL AND f.removed_at IS NULL AND f.visibility != 'private'
-        ORDER BY ci.position, ci.added_at LIMIT 1", [$c['id']]);
+        WHERE ci.collection_id = ? AND f.thumb_version IS NOT NULL AND f.removed_at IS NULL
+            AND (f.visibility = 'public' OR (f.visibility = 'link' AND f.user_id = ?))
+        ORDER BY ci.position, ci.added_at LIMIT 1", [$c['id'], $c['user_id']]);
     return [
         'id' => $c['public_id'],
         'title' => $c['title'],
@@ -433,7 +434,9 @@ function h_collection_get(string $pid): never
     $rows = q('SELECT ' . LIST_COLUMNS . ', u.banned_at AS owner_banned FROM collection_items ci JOIN factories f ON f.id = ci.factory_id JOIN users u ON u.id = f.user_id
         WHERE ci.collection_id = ? ORDER BY ci.position, ci.added_at', [$c['id']])->fetchAll();
     // every viewer only sees the factories they may open (a private factory in someone's list stays hidden)
-    $items = array_values(array_filter($rows, fn ($f) => can_view($f, $u)));
+    // other people's factories that are only shared by link stay unlisted (shown to whoever may edit them)
+    $items = array_values(array_filter($rows, fn ($f) => can_view($f, $u)
+        && ($f['visibility'] === 'public' || (int) $f['user_id'] === (int) $c['user_id'] || can_edit($f, $u))));
     json_out(['collection' => collection_out($c, $u), 'factories' => array_map(fn ($f) => factory_meta($f, $u), $items), 'hidden' => count($rows) - count($items)]);
 }
 
@@ -466,8 +469,8 @@ function h_collection_add(string $pid): never
     $u = current_user();
     $f = find_factory(str_in(body(), 'factory_id', 10, true, 'Factory'));
     $own = (int) $f['user_id'] === (int) $u['id'];
-    if (!$own && ($f['visibility'] === 'private' || !can_view($f, $u))) {
-        fail(404, 'Factory nicht gefunden.');
+    if (!$own && ($f['visibility'] !== 'public' || !can_view($f, $u))) {
+        fail(404, 'Nur öffentliche Factories anderer können in eine Sammlung.');
     }
     if ((int) q('SELECT COUNT(*) FROM collection_items WHERE collection_id = ?', [$c['id']])->fetchColumn() >= MAX_COLLECTION_ITEMS) {
         fail(403, t('Eine Sammlung kann höchstens {max} Factories enthalten.', ['max' => MAX_COLLECTION_ITEMS]));

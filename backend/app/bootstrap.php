@@ -761,7 +761,8 @@ function set_session_cookie(string $token, int $days = SESSION_DAYS): void
     setcookie(SESSION_COOKIE, $token, [
         'expires' => $days > 0 ? time() + $days * 86400 : time() - 3600,
         'path' => '/',
-        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        // from the configured address, not the request: a TLS proxy in front must not drop the flag
+        'secure' => !str_starts_with((string) config()['site_url'], 'http://'),
         'httponly' => true,
         'samesite' => 'Lax',
     ]);

@@ -486,7 +486,7 @@ function h_collab_token(): never
         fail(503, 'Die Zusammenarbeit ist auf diesem Server nicht eingerichtet.');
     }
     rate_limit('collab-token:' . $u['id'], 60, 3600);
-    $exp = time() + 12 * 3600;
+    $exp = time() + 2 * 3600;
     // l = language for the server's messages (room full, limits)
     $payload = b64url(json_encode(['u' => (int) $u['id'], 'n' => $u['username'], 'l' => lang(), 'exp' => $exp], JSON_UNESCAPED_UNICODE));
     $sig = b64url(hash_hmac('sha256', $payload, (string) config()['collab_secret'], true));
@@ -553,6 +553,9 @@ function h_login(): never
     rate_limit('login:' . client_ip(), 10, 900);
     rate_limit('login-user:' . mb_strtolower($login), 10, 900);
     $u = row('SELECT * FROM users WHERE username = ? OR email = ?', [$login, $login]);
+    if ($u === null) {
+        password_verify($password, '$2y$12$g9wPszD5/e5AhCNXpSlYTe4lI2gXLGNirJBjlI6gXK6EE/o92l7HS');   // same time as a real check
+    }
     if ($u === null || !password_verify($password, $u['password_hash'])) {
         fail(401, 'Benutzername/E-Mail oder Passwort ist falsch.');
     }
@@ -649,9 +652,15 @@ function h_reset(): never
     if ($uid === null) {
         fail(400, 'Der Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an.');
     }
-    // the reset link proves access to the mailbox
+    // the reset link proves access to the mailbox. An account whose address was not confirmed yet may have been set up by
+    // someone else with this address (pre-hijacking): their Steam link and two-factor setup are removed.
+    $before = row('SELECT email_verified_at FROM users WHERE id = ?', [$uid]);
+    if ($before !== null && $before['email_verified_at'] === null) {
+        q("UPDATE users SET steam_id = NULL, totp_secret = NULL, totp_enabled_at = NULL, totp_recovery_json = '[]', totp_last_step = 0 WHERE id = ?", [$uid]);
+    }
     q('UPDATE users SET password_hash = ?, email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?',
         [password_hash($password, PASSWORD_DEFAULT), time(), $uid]);
+    q("DELETE FROM tokens WHERE user_id = ? AND purpose IN ('reset', 'verify')", [$uid]);
     q('DELETE FROM sessions WHERE user_id = ?', [$uid]);
     security_mail(row('SELECT * FROM users WHERE id = ?', [$uid]), 'password');
     if (!empty(row('SELECT totp_enabled_at FROM users WHERE id = ?', [$uid])['totp_enabled_at'])) {
@@ -699,11 +708,13 @@ function h_account_email(): never
     if (!password_verify((string) ($b['password'] ?? ''), $u['password_hash'])) {
         fail(403, 'Das Passwort ist falsch.');
     }
+    rate_limit('email-change:' . $u['id'], 5, 3600);
     if (row('SELECT 1 FROM users WHERE email = ? AND id != ?', [$email, $u['id']])) {
         fail(409, 'Diese E-Mail-Adresse wird bereits verwendet.');
     }
-    rate_limit('email-change:' . $u['id'], 5, 3600);
     q('UPDATE users SET email = ?, email_verified_at = NULL WHERE id = ?', [$email, $u['id']]);
+    // a reset link for the old address must not confirm the new one
+    q("DELETE FROM tokens WHERE user_id = ? AND purpose IN ('reset', 'verify')", [$u['id']]);
     if ($u['email_verified_at'] !== null && mb_strtolower($u['email']) !== mb_strtolower($email)) {
         security_mail($u, 'email', ['email' => mask_email($email)], $u['email']);   // to the old address
     }
@@ -723,6 +734,7 @@ function h_account_password(): never
     validate_password($password);
     q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $u['id']]);
     q('DELETE FROM sessions WHERE user_id = ?', [$u['id']]);
+    q("DELETE FROM tokens WHERE user_id = ? AND purpose = 'reset'", [$u['id']]);
     security_mail($u, 'password');
     start_session((int) $u['id']);
     json_out(['ok' => true]);
@@ -763,9 +775,10 @@ function h_factory_create(): never
     $u = require_user();
     $b = body();
     rate_limit('create:' . $u['id'], 30, 3600);
-    $count = (int) q('SELECT COUNT(*) FROM factories WHERE user_id = ? AND deleted_at IS NULL', [$u['id']])->fetchColumn();
+    // the trash counts too (it is kept 30 days and would otherwise allow any number of saves)
+    $count = (int) q('SELECT COUNT(*) FROM factories WHERE user_id = ?', [$u['id']])->fetchColumn();
     if ($count >= MAX_FACTORIES_PER_USER) {
-        fail(403, t('Du hast das Maximum von {max} Factories erreicht.', ['max' => MAX_FACTORIES_PER_USER]));
+        fail(403, t('Du hast das Maximum von {max} Factories erreicht (der Papierkorb zählt mit).', ['max' => MAX_FACTORIES_PER_USER]));
     }
     $title = str_in($b, 'title', 100, true, 'Titel');
     $description = str_in($b, 'description', 5000, false, 'Beschreibung');
@@ -1042,7 +1055,7 @@ function h_rating_set(string $pid): never
     if (!can_view($f, $u) || $f['visibility'] !== 'public' || $f['removed_at'] !== null) {
         fail(404, 'Nur öffentliche Factories können bewertet werden.');
     }
-    if ((int) $f['user_id'] === (int) $u['id']) {
+    if (can_edit($f, $u)) {   // owner and co-authors
         fail(403, 'Du kannst deine eigene Factory nicht bewerten.');
     }
     if ($u['email_verified_at'] === null) {
@@ -1243,6 +1256,8 @@ function h_og_factory(string $pid): never
             $url = $site . '/f/' . $pid;
             $tags = [
                 '<title>' . $e($title) . '</title>',
+                // only public factories are listed; "by link" ones stay out of search engines
+                $f['visibility'] === 'public' ? '<link rel="canonical" href="' . $e($url) . '" />' : '<meta name="robots" content="noindex, nofollow" />',
                 '<meta name="description" content="' . $e($desc) . '" />',
                 '<meta property="og:type" content="website" />',
                 '<meta property="og:site_name" content="Satisfactory Architect" />',
@@ -1269,8 +1284,14 @@ function h_og_factory(string $pid): never
         app_error('og: ' . $ex->getMessage());
     }
     if ($meta !== '') {
-        $index = preg_replace('#<title>.*?</title>#s', '', $index, 1);
-        $index = str_replace('</head>', "\t" . $meta . "\n\t</head>", $index);
+        // the default tags of index.html (between the seo markers) are replaced by the factory's own
+        $replaced = preg_replace_callback('#<!-- seo:start.*?<!-- seo:end -->#s', fn () => $meta, $index, 1, $count);
+        if ($count === 1 && is_string($replaced)) {
+            $index = $replaced;
+        } else {
+            $index = preg_replace('#<title>.*?</title>#s', '', $index, 1);
+            $index = str_replace('</head>', "\t" . $meta . "\n\t</head>", $index);
+        }
     }
     http_response_code(200);
     header('Content-Type: text/html; charset=utf-8');

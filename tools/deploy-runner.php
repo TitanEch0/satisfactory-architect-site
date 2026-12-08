@@ -26,8 +26,18 @@ $out = function (int $status, array $extra = []) use (&$log): never {
     exit;
 };
 
+// the placeholders must have been replaced with a random token and the release checksum (the template is public)
+if (!preg_match('/^[A-Za-z0-9]{32,}$/', TOKEN) || !preg_match('/^[a-f0-9]{64}$/', SHA256) || !is_writable(__DIR__)) {
+    $out(500, ['error' => 'runner not prepared']);
+}
 if (!hash_equals(TOKEN, (string) ($_GET['token'] ?? ''))) {
     $out(403);
+}
+
+// one run at a time (a retried request must not swap directories twice)
+$lockFile = @fopen($root . '/deploy/.deploy.lock', 'c');
+if ($lockFile === false || !flock($lockFile, LOCK_EX | LOCK_NB)) {
+    $out(409, ['error' => 'deploy already running']);
 }
 
 function rrmdir(string $dir): void

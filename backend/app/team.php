@@ -110,8 +110,9 @@ function h_coauthor_add(string $pid): never
     if ($t === null || (int) $t['id'] === (int) $u['id']) {
         fail(404, 'Nutzer nicht gefunden.');
     }
-    if (!row('SELECT 1 FROM follows WHERE (follower_id = ? AND followee_id = ?) OR (follower_id = ? AND followee_id = ?)', [$u['id'], $t['id'], $t['id'], $u['id']])) {
-        fail(403, 'Co-Autoren können nur Leute werden, denen du folgst oder die dir folgen.');
+    // only people who follow you: they chose to be connected with you (your following them alone is not consent)
+    if (!row('SELECT 1 FROM follows WHERE follower_id = ? AND followee_id = ?', [$t['id'], $u['id']])) {
+        fail(403, 'Co-Autoren können nur Leute werden, die dir folgen.');
     }
     if ((int) q('SELECT COUNT(*) FROM factory_coauthors WHERE factory_id = ?', [$f['id']])->fetchColumn() >= MAX_COAUTHORS) {
         fail(403, t('Höchstens {n} Co-Autoren.', ['n' => MAX_COAUTHORS]));
@@ -334,7 +335,7 @@ function h_steam_start(): never
         require_user();
     }
     $next = (string) ($_GET['next'] ?? '/');
-    if (!str_starts_with($next, '/') || str_starts_with($next, '//')) {
+    if (!preg_match('#^/(?![/\\\\])[^\\\\\x00-\x1f\x7f]*$#', $next)) {
         $next = '/';
     }
     $state = random_token(16);
@@ -370,7 +371,19 @@ function steam_verify(): ?string
         || !str_starts_with($q['openid.return_to'] ?? '', steam_return_url() . '?state=')) {
         return null;
     }
-    if (!preg_match('#^https://steamcommunity\.com/openid/id/(\d{17})$#', $q['openid.claimed_id'] ?? '', $m)) {
+    if (!preg_match('#^https://steamcommunity\.com/openid/id/(\d{17})$#', $q['openid.claimed_id'] ?? '', $m)
+        || ($q['openid.identity'] ?? '') !== $q['openid.claimed_id']) {
+        return null;
+    }
+    // the signature must cover everything we rely on
+    $signed = explode(',', (string) ($q['openid.signed'] ?? ''));
+    foreach (['op_endpoint', 'claimed_id', 'identity', 'return_to', 'response_nonce'] as $field) {
+        if (!in_array($field, $signed, true)) {
+            return null;
+        }
+    }
+    // the answer belongs to this request (the state in return_to is the one checked against the cookie)
+    if (($q['openid.return_to'] ?? '') !== steam_return_url() . '?state=' . (string) ($_GET['state'] ?? '')) {
         return null;
     }
     $q['openid.mode'] = 'check_authentication';
@@ -387,7 +400,19 @@ function steam_verify(): ?string
     }
     $raw = curl_exec($ch);
     curl_close($ch);
-    return is_string($raw) && preg_match('/^is_valid\s*:\s*true\s*$/m', $raw) ? $m[1] : null;
+    if (!is_string($raw)) {
+        return null;
+    }
+    // key:value lines; exactly one is_valid, and it must be true
+    $answer = [];
+    foreach (preg_split('/?
+/', trim($raw)) as $line) {
+        [$k, $v] = array_pad(explode(':', $line, 2), 2, null);
+        if ($v !== null) {
+            $answer[trim($k)][] = trim($v);
+        }
+    }
+    return ($answer['is_valid'] ?? []) === ['true'] ? $m[1] : null;
 }
 
 function h_steam_callback(): never

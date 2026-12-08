@@ -255,6 +255,11 @@
 
 	$effect(() => node.reorderRecipeJoints(page));
 
+	/** community: only real colour values from (shared) factory data go into the style attribute */
+	function safeColor(c: string | undefined): string | null {
+		return c && /^(#[0-9a-fA-F]{3,8}|(rgb|hsl)a?\([0-9.,%\s]+\))$/.test(c) ? c : null;
+	}
+
 	// community: the number on a machine is the machine count; the multiplier behind it is machines × clock speed
 	const hasClock = $derived(supportsClock(node.properties));
 	const clock = $derived(clockPercent(node.properties));
@@ -272,7 +277,7 @@
 	class:selected={isSelected}
 	class:highlight-attachable={highlightAttachable}
 	class:highlight-hovered={highlightHovered}
-	style="--background-color: {node.properties.customColor ?? 'var(--node-background-color)'};"
+	style="--background-color: {safeColor(node.properties.customColor) ?? 'var(--node-background-color)'};"
 >
 	<rect
 		class="background"

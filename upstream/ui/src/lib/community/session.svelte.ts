@@ -85,5 +85,13 @@ export const linkedFactory = new LocalStorageState<LinkedFactory | null>("commun
 export function nextPath(fallback = "/konto"): string {
 	if (!browser) return fallback;
 	const next = new URLSearchParams(location.search).get("next");
-	return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
+	// browsers read "/\evil.example" or "/<tab>/evil.example" as another site: no backslashes or control characters,
+	// and the result must stay on this origin
+	if (!next || !next.startsWith("/") || next.includes("\\") || /[\u0000-\u001f\u007f]/.test(next)) return fallback;
+	try {
+		const url = new URL(next, location.origin);
+		return url.origin === location.origin ? url.pathname + url.search + url.hash : fallback;
+	} catch {
+		return fallback;
+	}
 }

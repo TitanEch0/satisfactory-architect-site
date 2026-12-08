@@ -14,12 +14,17 @@ import type { ObjectDiffOperation } from "./messages.ts";
  * in place. Unknown paths are silently skipped (the object simply doesn't
  * change for those ops).
  */
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 export function applyDiffToJson(
 	json: Record<string, unknown>,
 	ops: ObjectDiffOperation[],
 ): void {
 	for (const op of ops) {
+		// community: names that reach Object.prototype are never written (a shared session could send them)
+		if (typeof op.path !== "string") continue;
 		const parts = op.path.split(".");
+		if (parts.some((p) => FORBIDDEN_KEYS.has(p)) || ("key" in op && FORBIDDEN_KEYS.has(String(op.key)))) continue;
 		let parent: Record<string, unknown> = json;
 		for (let i = 0; i < parts.length - 1; i++) {
 			const next = parent[parts[i]];

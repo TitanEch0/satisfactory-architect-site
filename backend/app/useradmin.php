@@ -88,6 +88,10 @@ function h_admin_user_update(string $id): never
             if (row('SELECT 1 FROM users WHERE email = ? AND id != ?', [$email, $u['id']])) {
                 fail(409, 'Diese E-Mail-Adresse wird bereits verwendet.');
             }
+            // the addresses in config admin_emails make an account superadmin: only a superadmin may hand them out
+            if (in_array(mb_strtolower($email), array_map('mb_strtolower', config()['admin_emails'] ?? []), true) && !is_superadmin($admin)) {
+                fail(403, 'Diese E-Mail-Adresse ist für Administratoren reserviert.');
+            }
             $sets[] = 'email = ?';
             $params[] = $email;
             $emailChanged = true;
@@ -100,6 +104,10 @@ function h_admin_user_update(string $id): never
             fail(422, 'Ungültige Einstellung.');
         }
         $verified = $b['email_verified'];
+        $targetEmail = $emailChanged ? $email : (string) $u['email'];
+        if ($verified && in_array(mb_strtolower($targetEmail), array_map('mb_strtolower', config()['admin_emails'] ?? []), true) && !is_superadmin($admin)) {
+            fail(403, 'Diese E-Mail-Adresse ist für Administratoren reserviert.');
+        }
         if ($verified !== ($u['email_verified_at'] !== null) || $emailChanged) {
             $sets[] = 'email_verified_at = ?';
             $params[] = $verified ? time() : null;
@@ -129,6 +137,9 @@ function h_admin_user_update(string $id): never
     if ($sets) {
         $params[] = $u['id'];
         q('UPDATE users SET ' . implode(', ', $sets) . ' WHERE id = ?', $params);
+        if ($emailChanged) {
+            q("DELETE FROM tokens WHERE user_id = ? AND purpose IN ('reset', 'verify')", [$u['id']]);
+        }
         admin_log($admin, 'user.edit', $u['username'], implode(', ', $changes));
         if ($told) {
             $what = [implode(', ', array_column($told, 0)), implode(', ', array_column($told, 1))];

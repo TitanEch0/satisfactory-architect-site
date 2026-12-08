@@ -129,7 +129,7 @@ function h_screen_upload(string $pid): never
     }
     $data = (string) file_get_contents($file['tmp_name']);
     $info = @getimagesizefromstring($data);
-    if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) || $info[0] * $info[1] > 40_000_000) {
+    if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) || $info[0] * $info[1] > 16_000_000) {
         fail(422, 'Bitte lade ein JPEG-, PNG- oder WebP-Bild hoch.');
     }
     $img = @imagecreatefromstring($data);
@@ -293,6 +293,27 @@ function vapid_jwt(string $endpoint): string
     return $data . '.' . b64url($fix($r) . $fix($s));
 }
 
+const MAX_PUSH_DEVICES = 5;
+
+/**
+ * Push goes only to the push services of the browsers (the server sends requests to this URL, so it must not be any
+ * address a client makes up).
+ */
+function push_endpoint_ok(string $endpoint): bool
+{
+    $p = parse_url($endpoint);
+    $host = strtolower((string) ($p['host'] ?? ''));
+    if (($p['scheme'] ?? '') !== 'https' || $host === '' || isset($p['port']) || isset($p['user'])) {
+        return false;
+    }
+    foreach (['fcm.googleapis.com', 'android.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com', 'push.apple.com'] as $service) {
+        if ($host === $service || str_ends_with($host, '.' . $service)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function h_push_key(): never
 {
     json_out(['key' => vapid_public()]);
@@ -304,12 +325,14 @@ function h_push_subscribe(): never
     $u = require_user();
     $b = body();
     $endpoint = str_in($b, 'endpoint', 1000, true, 'Endpoint');
-    $p = parse_url($endpoint);
-    if (($p['scheme'] ?? '') !== 'https' || empty($p['host'])) {
+    if (!push_endpoint_ok($endpoint)) {
         fail(422, 'Ungültiges Push-Abonnement.');
     }
     $keys = is_array($b['keys'] ?? null) ? $b['keys'] : [];
     rate_limit('push-sub:' . $u['id'], 20, 3600);
+    // a few devices per account; the oldest subscriptions make room
+    q('DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint != ? AND id NOT IN (SELECT id FROM push_subscriptions WHERE user_id = ? AND endpoint != ? ORDER BY created_at DESC LIMIT ?)',
+        [$u['id'], $endpoint, $u['id'], $endpoint, MAX_PUSH_DEVICES - 1]);
     q('INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, fails = 0',
         [$u['id'], $endpoint, mb_substr((string) ($keys['p256dh'] ?? ''), 0, 200), mb_substr((string) ($keys['auth'] ?? ''), 0, 100), time()]);
@@ -336,14 +359,20 @@ function send_push(int $userId): void
     }
     $k = vapid_public();
     foreach ($subs as $s) {
+        if (!push_endpoint_ok((string) $s['endpoint'])) {
+            q('DELETE FROM push_subscriptions WHERE id = ?', [$s['id']]);
+            continue;
+        }
         $ch = curl_init($s['endpoint']);
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => '',
             CURLOPT_HTTPHEADER => ['TTL: 86400', 'Urgency: normal', 'Content-Length: 0', 'Authorization: vapid t=' . vapid_jwt($s['endpoint']) . ', k=' . $k],
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 8,
-            CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_TIMEOUT => 5,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_FOLLOWLOCATION => false,
         ]);
         if (PHP_OS_FAMILY === 'Windows') {
             curl_setopt($ch, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);

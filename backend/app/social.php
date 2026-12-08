@@ -392,6 +392,8 @@ function h_account_export(): never
             mkdir($dir, 0700, true);
         }
         $tmp = $dir . '/export-' . bin2hex(random_bytes(8)) . '.zip';
+        register_shutdown_function(fn () => @unlink($tmp));
+        ignore_user_abort(true);
         $zip = new ZipArchive();
         $zip->open($tmp, ZipArchive::CREATE);
         $zip->addFromString('account.json', json_encode($account, $flags));
