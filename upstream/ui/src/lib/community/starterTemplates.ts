@@ -1,4 +1,4 @@
-// example.com: standard templates for an easy start – a fixed portfolio built into the site (not stored on the server).
+// community: standard templates for an easy start – a fixed portfolio built into the site (not stored on the server).
 // Production chains are built by the planner with the standard recipes, so they always match the game data; power
 // plants are a generator node with its fuel inputs and a named power output.
 import { satisfactoryDatabase as db } from "$lib/satisfactoryDatabase";

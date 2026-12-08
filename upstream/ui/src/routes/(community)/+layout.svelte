@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { IMPRINT_URL } from "$lib/community/site";
 	import { page } from "$app/state";
 	import { goto } from "$app/navigation";
 	import { session } from "$lib/community/session.svelte";
@@ -148,7 +149,7 @@
 		</span>
 		<span>
 			<a href="/datenschutz">{t("Datenschutz")}</a> ·
-			<a href="https://example.com/impressum/" target="_blank" rel="noopener">{t("Impressum")}</a>
+			{#if IMPRINT_URL}<a href={IMPRINT_URL} target="_blank" rel="noopener">{t("Impressum")}</a>{/if}
 		</span>
 	</footer>
 </div>

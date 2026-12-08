@@ -165,7 +165,7 @@
 			});
 		}
 		if (Object.values(initialNodeMultipliers).length === 1) {
-			// example.com: one machine node – the field is its machine count (multiplier = machines × clock speed)
+			// community: one machine node – the field is its machine count (multiplier = machines × clock speed)
 			const firstId = Object.keys(initialNodeMultipliers)[0];
 			const props = untrack(() => page.nodes.get(firstId)?.properties);
 			const c = clockPercent(props as GraphNodeProductionProperties | undefined) / 100;
@@ -181,7 +181,7 @@
 	/** exactly one machine node selected: the multiplier field shows its machine count */
 	let singleMachine = $state(false);
 
-	// example.com: clock speed of the selected machines (keeps their throughput, changes the machine count)
+	// community: clock speed of the selected machines (keeps their throughput, changes the machine count)
 	const clockNodes = $derived(
 		selectedNodes
 			.map((n) => n.properties)
@@ -263,7 +263,7 @@
 					break;
 			}
 			if (buildingClassName) {
-				// example.com: machines, not the throughput factor; power with the clock speed
+				// community: machines, not the throughput factor; power with the clock speed
 				const count = machineCount(node.properties);
 				if (!used[buildingClassName]) {
 					const building = satisfactoryDatabase.buildings[buildingClassName];

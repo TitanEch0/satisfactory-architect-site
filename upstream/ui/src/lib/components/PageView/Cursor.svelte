@@ -7,7 +7,7 @@
 		x: number,
 		y: number,
 		color: string,
-		/** example.com: name of the participant */
+		/** community: name of the participant */
 		label?: string,
 	}
 	const { x, y, color, label }: Props = $props();

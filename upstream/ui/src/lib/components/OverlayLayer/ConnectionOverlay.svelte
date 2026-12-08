@@ -10,7 +10,6 @@
 	import PresetSvg from "$lib/components/icons/PresetSvg.svelte";
 	import { t } from "$lib/community/i18n.svelte";
 	import { collabAuth, type RoomInfo } from "$lib/community/collab.svelte";
-	import { defaultCollabServerUrl } from "$lib/community/features";
 	import { linkedFactory, session } from "$lib/community/session.svelte";
 	import { editorTabs, MAX_TABS } from "$lib/community/tabs.svelte";
 	import { editorUi } from "$lib/community/editorUi.svelte";
@@ -123,12 +122,12 @@
 	}
 
 	// View is primarily driven by server state
-	// example.com: no "server-settings" view, everyone uses our own collaboration server
+	// community: no "server-settings" view, everyone uses our own collaboration server
 	type CurrentView = "choose-room" | "current-session" | "loading" | "joining" | "connection-error";
 	const currentView: CurrentView = $derived.by(() => {
 		switch (serverConnection.state) {
 			case ServerConnectionState.Disconnected:
-				// example.com: no server settings to fall back to – a failed connect shows the error view (with "try again")
+				// community: no server settings to fall back to – a failed connect shows the error view (with "try again")
 				return connectStarted || serverConnection.lastError ? "connection-error" : "loading";
 			case ServerConnectionState.Connecting:
 				return "loading";
@@ -149,7 +148,7 @@
 	async function joinRoom(roomId: string, _serverUrl?: string) {
 		resetTempState();
 		joinError = "";
-		// example.com: the room's state replaces the workspace – open it in its own tab unless the current one is empty
+		// community: the room's state replaces the workspace – open it in its own tab unless the current one is empty
 		if (!editorTabs.activeIsBlank(appState)) {
 			if (editorTabs.tabs.length >= MAX_TABS) {
 				joinError = t("Maximal {n} Tabs. Schließe zuerst einen Tab.", { n: MAX_TABS });
@@ -157,8 +156,8 @@
 			}
 			await editorTabs.open(appState);
 		}
-		if (serverConnection.serverUrl !== defaultCollabServerUrl) {
-			serverConnection.setServerUrl(defaultCollabServerUrl);
+		if (serverConnection.serverUrl !== (session.collabUrl ?? "")) {
+			serverConnection.setServerUrl(session.collabUrl ?? "");
 		} else if (serverConnection.state === ServerConnectionState.Disconnected) {
 			serverConnection.connect();
 		}
@@ -244,11 +243,11 @@
 	// Initialize - load server URL from storage and auto-connect
 	onMount(() => {
 		serverConnection.startKeepAlive();
-		// example.com: an URL saved by the (removed) server settings is ignored
+		// community: an URL saved by the (removed) server settings is ignored
 		connectStarted = true;
 		if (serverConnection.state === ServerConnectionState.Disconnected) {
-			if (serverConnection.serverUrl !== defaultCollabServerUrl) {
-				serverConnection.setServerUrl(defaultCollabServerUrl);
+			if (serverConnection.serverUrl !== (session.collabUrl ?? "")) {
+				serverConnection.setServerUrl(session.collabUrl ?? "");
 			} else {
 				serverConnection.connect();
 			}
@@ -268,7 +267,7 @@
 		}
 	});
 
-	// ------------------------------------------------------------------ example.com: participants, removing, linked factory
+	// ------------------------------------------------------------------ community: participants, removing, linked factory
 	let createdHere = false;
 	let roomInfo: RoomInfo | null = $state(null);
 	let roomBusy = $state(false);

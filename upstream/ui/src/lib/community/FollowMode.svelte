@@ -1,5 +1,5 @@
 <script lang="ts">
-	// example.com: "Folgen" in shared sessions – this editor switches to the page of the followed participant and keeps
+	// community: "Folgen" in shared sessions – this editor switches to the page of the followed participant and keeps
 	// their cursor in view. Ends with Escape, a click/scroll on the canvas, or when they leave.
 	import type { AppState } from "$lib/datamodel/AppState.svelte";
 	import { t } from "./i18n.svelte";

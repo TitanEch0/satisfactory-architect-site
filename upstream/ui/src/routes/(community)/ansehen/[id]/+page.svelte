@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { siteHost } from "$lib/community/site";
 	// Read-only view of a factory in the browser: pages, machines with counts, belts – without opening an editor tab.
 	import { page } from "$app/state";
 	import { onDestroy } from "svelte";
@@ -169,7 +170,7 @@
 			ctx.fillText(factory.title + pageName, pad, out.height - footer / 2);
 			ctx.font = '500 22px "Funnel Sans", sans-serif';
 			ctx.fillStyle = "#999999";
-			const site = "satisfactory.example.com" + (factory.author ? ` · ${factory.author}` : "");
+			const site = siteHost() + (factory.author ? ` · ${factory.author}` : "");
 			ctx.fillText(site, out.width - pad - ctx.measureText(site).width, out.height - footer / 2);
 			const blob: Blob | null = await new Promise((r) => out.toBlob(r, "image/png"));
 			if (!blob) return;

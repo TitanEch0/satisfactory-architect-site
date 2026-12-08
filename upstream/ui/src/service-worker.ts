@@ -2,7 +2,7 @@
 /// <reference no-default-lib="true"/>
 /// <reference lib="esnext" />
 /// <reference lib="webworker" />
-// example.com: installable app (PWA) and offline editor.
+// community: installable app (PWA) and offline editor.
 //  - the app shell (build output + small static files) is cached on install
 //  - item/building icons (/img/) are cached the first time they are shown
 //  - pages: network first, offline the cached shell (the editor keeps its work in the browser anyway)
@@ -62,7 +62,7 @@ sw.addEventListener("fetch", (event) => {
 	}
 });
 
-// example.com: push notifications. The push carries no data – the worker asks the site what is new (with the login
+// community: push notifications. The push carries no data – the worker asks the site what is new (with the login
 // cookie) and shows the newest unread notification; a click opens the matching page.
 sw.addEventListener("push", (event) => {
 	event.waitUntil(

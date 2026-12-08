@@ -197,7 +197,7 @@
 				onSelect: (details) => addNewProductionNode(details, event),
 			})
 		});
-		// example.com: named power output for the generators that do not feed one yet (single ones: right-click a generator)
+		// community: named power output for the generators that do not feed one yet (single ones: right-click a generator)
 		const freeGenerators = [...page.nodes.values()].filter((n) => isGenerator(n) && !outputOfGenerator(page, n.id));
 		if (freeGenerators.length > 0) {
 			items.push({

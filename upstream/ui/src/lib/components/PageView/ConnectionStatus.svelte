@@ -17,7 +17,7 @@
 	const userCount = $derived(serverConnection.otherClients.length);
 	// the presence list includes this editor
 	const personCount = $derived(Math.max(1, userCount));
-	// example.com: other participants by name – click to follow them
+	// community: other participants by name – click to follow them
 	const others = $derived(serverConnection.otherClients.filter((c) => c.userId !== serverConnection.ownUserId));
 	function toggleFollow(userId: string, e: Event) {
 		e.stopPropagation();
@@ -32,7 +32,7 @@
 </script>
 
 {#if isConnected && serverConnection.outOfSync}
-	<!-- example.com: this editor's page list differs from the session's -->
+	<!-- community: this editor's page list differs from the session's -->
 	<div class="out-of-sync" role="alert">
 		<span>{t("Deine Seiten weichen von der gemeinsamen Sitzung ab.")}</span>
 		<button type="button" onclick={() => serverConnection.resync()}>{t("Neu synchronisieren")}</button>

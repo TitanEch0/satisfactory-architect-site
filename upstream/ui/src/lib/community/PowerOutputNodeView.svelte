@@ -1,5 +1,5 @@
 <script lang="ts">
-	// example.com: "Strom-Ausgang" – named power output fed by the generator nodes linked to it (right-click a generator:
+	// community: "Strom-Ausgang" – named power output fed by the generator nodes linked to it (right-click a generator:
 	// "Strom an … liefern"). Pages that use this page as a factory show the name and the power.
 	import type { GraphNode, GraphNodePowerOutputProperties } from "$lib/datamodel/GraphNode.svelte";
 	import { isNodeSelectable } from "$lib/datamodel/nodeTypeProperties.svelte";

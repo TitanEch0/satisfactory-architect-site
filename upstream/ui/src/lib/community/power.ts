@@ -1,4 +1,4 @@
-// example.com: power of an editor page – consumption and production of its machines, power imported from pages used as
+// community: power of an editor page – consumption and production of its machines, power imported from pages used as
 // factories (their named "Strom-Ausgang" nodes) and the power this page exports through its own power outputs.
 import { satisfactoryDatabase as db } from "$lib/satisfactoryDatabase";
 import type { GraphPage } from "$lib/datamodel/GraphPage.svelte";

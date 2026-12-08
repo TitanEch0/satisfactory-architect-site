@@ -1,5 +1,5 @@
 <script lang="ts">
-	// example.com: pictures of a factory from the game – gallery with a full view; creator and co-authors add, caption and
+	// community: pictures of a factory from the game – gallery with a full view; creator and co-authors add, caption and
 	// delete them (the team can delete too). Pictures are shrunk in the browser before the upload (max. 1920 px).
 	import { onMount } from "svelte";
 	import { api, formatDate, type FactoryScreen } from "./api";

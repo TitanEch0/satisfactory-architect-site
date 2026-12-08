@@ -68,7 +68,7 @@ Site side:
 - Limits: admin panel → **Einstellungen** (permission `settings.manage`, schema v5 table `settings`): people per session (default 4),
   sessions in total (20) and per user (3). The collaboration server reads them from the public `GET /api/collab/limits` every minute.
   `/api/me` returns `collab_max_clients` for the hint in the connection dialog.
-- The connection dialog has no server settings: the editor always uses `wss://collab.example.com` (`features.ts`).
+- The connection dialog has no server settings: the editor uses the server from `collab_url` in the site's config (`/api/me`).
 
 - The connection dialog shows the participants (`n/max`); the room's creator can remove someone (they cannot rejoin). Joining opens the
   room in a new editor tab unless the current tab is empty and unlinked, so a factory in the current tab is never overwritten or autosaved
@@ -251,6 +251,9 @@ Site side:
 the next `id`: the "Changelog" buttons (editor bar, community menu) show a dot until the visitor has opened the page.
 
 ## Deploy
+
+Once: copy `upstream/ui/.env.example` to `upstream/ui/.env` and set `VITE_IMPRINT_URL` (legal notice / privacy policy of
+the operator, linked in the footer and on /datenschutz). `.env` is not committed; the build stops without it.
 
 1. `bash build-release.sh` -> `release.zip`, `release.sha256`
 2. Upload `release.zip` to `/var/www/vhosts/example.com/satisfactory.example.com/deploy/release.zip` (Plesk `put_domains_by_id_fs_content`, id 53)

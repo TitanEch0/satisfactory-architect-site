@@ -81,7 +81,7 @@
 		return factoryPage.name;
 	});
 
-	// example.com: power connectors. Right edge: the power outputs of a used factory page, or the power of a generator
+	// community: power connectors. Right edge: the power outputs of a used factory page, or the power of a generator
 	// (yellow when it feeds a power output or buildings, grey otherwise). Left edge: the power input of a building.
 	// Lines are dragged between them like between item joints.
 	const R = resourceJointNodeRadius;
@@ -255,7 +255,7 @@
 
 	$effect(() => node.reorderRecipeJoints(page));
 
-	// example.com: the number on a machine is the machine count; the multiplier behind it is machines × clock speed
+	// community: the number on a machine is the machine count; the multiplier behind it is machines × clock speed
 	const hasClock = $derived(supportsClock(node.properties));
 	const clock = $derived(clockPercent(node.properties));
 

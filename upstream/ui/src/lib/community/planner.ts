@@ -1,4 +1,4 @@
-// example.com: production chain planner – from "X per minute of item Y" to the machines, raw resources and by-products,
+// community: production chain planner – from "X per minute of item Y" to the machines, raw resources and by-products,
 // and a new editor page with all nodes connected.
 import { satisfactoryDatabase as db } from "$lib/satisfactoryDatabase";
 import type { SFRecipe } from "$lib/satisfactoryDatabaseTypes";

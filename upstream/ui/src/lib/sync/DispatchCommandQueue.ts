@@ -60,7 +60,7 @@ export class DispatchCommandQueue {
 		}
 	}
 
-	/** example.com: nothing waiting to be sent (the sync check only compares page lists then) */
+	/** community: nothing waiting to be sent (the sync check only compares page lists then) */
 	isIdle(): boolean {
 		return this.queue.length === 0 && this.flushTimeout === null;
 	}

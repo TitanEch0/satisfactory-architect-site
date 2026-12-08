@@ -1,4 +1,4 @@
-// What this site (satisfactory.example.com) adds to the original Satisfactory Architect, newest first.
+// What this site adds to the original Satisfactory Architect, newest first.
 // Shown on /changelog; the buttons in the editor bar and the community menu get a dot until the newest entry was seen.
 // Texts are kept here in both languages (not in en.json) because they are long and only used on that page.
 import { LocalStorageState } from "$lib/localStorageState.svelte";

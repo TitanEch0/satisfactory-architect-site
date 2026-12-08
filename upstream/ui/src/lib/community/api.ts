@@ -120,7 +120,7 @@ export interface FactoryMeta {
 	stats: FactoryStats | null;
 	/** recommended by the team */
 	featured: boolean;
-	/** example.com: offered in the editor under "Vorlage einfügen" */
+	/** community: offered in the editor under "Vorlage einfügen" */
 	template?: boolean;
 	featured_note: string;
 	/** detail view: owner or co-author (may open and save) */

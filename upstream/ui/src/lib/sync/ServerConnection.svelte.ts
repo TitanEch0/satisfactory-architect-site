@@ -13,11 +13,11 @@ import { StateMachine } from "./StateMachine.svelte.js";
 import { CompressionService } from "../../../../server/shared/CompressionService";
 import { ZstdCompressionProvider } from "./ZstdCompressionProvider";
 import type { AppStateJson } from "../../../../server/shared/types_serialization";
-import { defaultCollabServerUrl } from "$lib/community/features";
+import { session } from "$lib/community/session.svelte";
 import { collabAuth } from "$lib/community/collab.svelte";
 
 
-/** example.com: chat messages of our collaboration server */
+/** community: chat messages of our collaboration server */
 export interface SaChatMessage { u: number; n: string; text: string; at: number }
 export type SaChatEvent = { type: "sa_chat"; message: SaChatMessage } | { type: "sa_chat_history"; messages: SaChatMessage[] };
 
@@ -61,19 +61,19 @@ export class ServerConnection {
 	private _otherClients: ClientPresence[] = $state([]);
 	public get otherClients() { return this._otherClients; }
 	/**
-	 * example.com: the server's page list (sent with every heartbeat) has differed from ours for several heartbeats
+	 * community: the server's page list (sent with every heartbeat) has differed from ours for several heartbeats
 	 * while nothing of ours was in flight – the editor offers to load the session's state again.
 	 */
 	private _outOfSync = $state(false);
-	/** example.com: site user names of the room's clients by user id (u1, u2 …), sent by our server with each heartbeat */
+	/** community: site user names of the room's clients by user id (u1, u2 …), sent by our server with each heartbeat */
 	private _names: Record<string, string> = $state({});
 	public get names() { return this._names; }
-	/** example.com: "follow" mode – this editor shows the page and cursor area of another participant */
+	/** community: "follow" mode – this editor shows the page and cursor area of another participant */
 	followUserId: string | null = $state(null);
 	public get outOfSync() { return this._outOfSync; }
 	private syncMismatches = 0;
 	private lastCommandsSentAt = 0;
-	/** example.com: incoming and outgoing messages keep their order (compression is async and would reorder them) */
+	/** community: incoming and outgoing messages keep their order (compression is async and would reorder them) */
 	private incomingQueue: Promise<void> = Promise.resolve();
 	private outgoingQueue: Promise<void> = Promise.resolve();
 	private appState: AppState;
@@ -98,10 +98,10 @@ export class ServerConnection {
 
 	onUnexpectedDisconnect: ((error: string | null) => void) | null = null;
 	onUserMessage: ((message: string) => void) | null = null;
-	/** example.com: chat in shared sessions (see lib/community/ChatPanel.svelte) */
+	/** community: chat in shared sessions (see lib/community/ChatPanel.svelte) */
 	onChatMessage: ((event: SaChatEvent) => void) | null = null;
 
-	/** example.com: sends a chat message ("sa_chat") or asks for the room's recent messages ("sa_chat_history") */
+	/** community: sends a chat message ("sa_chat") or asks for the room's recent messages ("sa_chat_history") */
 	async sendChat(message: { type: "sa_chat"; text: string } | { type: "sa_chat_history" }): Promise<void> {
 		if (this.state !== ServerConnectionState.InRoom) return;
 		await this.sendMessage(message as unknown as ClientMessage);
@@ -131,8 +131,9 @@ export class ServerConnection {
 		);
 
 		if (browser) {
-			// example.com: our own collaboration server (satisfactory/collab) instead of <origin>/ws
-			this._serverUrl = defaultCollabServerUrl;
+			// community: our own collaboration server (repo satisfactory-architect-collab) instead of <origin>/ws; its address
+			// comes from the site's API (/api/me → collab_url) – the connection dialog sets it again before connecting
+			this._serverUrl = session.collabUrl ?? "";
 		}
 
 	}
@@ -280,7 +281,7 @@ export class ServerConnection {
 			console.warn("Invalid server message format:", message);
 			return;
 		}
-		// example.com: chat messages of our collaboration server (not part of the upstream protocol)
+		// community: chat messages of our collaboration server (not part of the upstream protocol)
 		const ownType = (message as { type: string }).type;
 		if (ownType === "sa_chat" || ownType === "sa_chat_history") {
 			this.onChatMessage?.(message as unknown as SaChatEvent);
@@ -330,7 +331,7 @@ export class ServerConnection {
 		await send;
 	}
 
-	/** example.com: leaves the room and joins it again, downloading the session's current state */
+	/** community: leaves the room and joins it again, downloading the session's current state */
 	resync(): void {
 		if (this.state !== ServerConnectionState.InRoom) return;
 		this.intentionalDisconnect();
@@ -455,7 +456,7 @@ export class ServerConnection {
 	private handleErrorMessage(message: ErrorMessage): void {
 		console.error("Server error:", message);
 		this._lastError = message.message;
-		// example.com: a full room / reached session limit keeps the connection too, the dialog shows the message
+		// community: a full room / reached session limit keeps the connection too, the dialog shows the message
 		if (this.state === ServerConnectionState.JoiningRoom && (message.code === ErrorCode.ROOM_NOT_FOUND || message.code === ErrorCode.ROOM_FULL)) {
 			this.stateMachine.transitionTo(ServerConnectionState.Connected);
 			this.clearTaskTimeout();

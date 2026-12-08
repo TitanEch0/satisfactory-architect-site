@@ -1,4 +1,4 @@
-// example.com: German names of items, buildings and recipes from the game's Docs JSON (CommunityResources/Docs/de.json),
+// community: German names of items, buildings and recipes from the game's Docs JSON (CommunityResources/Docs/de.json),
 // for the classes in src/lib/satisfactoryDatabase.ts. Writes src/lib/community/gameNamesDe.ts.
 //
 //   npx tsx scripts/GameNamesDe.ts --json="…\Satisfactory\CommunityResources\Docs\de.json" --ts-save="src/lib/community/gameNamesDe.ts"

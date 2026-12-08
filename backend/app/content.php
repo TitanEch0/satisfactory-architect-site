@@ -279,7 +279,7 @@ function vapid_jwt(string $endpoint): string
 {
     $p = parse_url($endpoint);
     $aud = $p['scheme'] . '://' . $p['host'] . (isset($p['port']) ? ':' . $p['port'] : '');
-    $from = (string) (config()['mail_from'] ?? 'noreply@example.com');
+    $from = (string) config()['mail_from'];
     $data = b64url(json_encode(['typ' => 'JWT', 'alg' => 'ES256'])) . '.' . b64url(json_encode(['aud' => $aud, 'exp' => time() + 12 * 3600, 'sub' => 'mailto:' . $from]));
     openssl_sign($data, $der, vapid_key(), OPENSSL_ALGO_SHA256);
     // DER sequence of two integers -> 64 bytes r||s

@@ -1,5 +1,9 @@
 <script lang="ts">
 	import { i18n } from "$lib/community/i18n.svelte";
+	import { IMPRINT_URL, OPERATOR_HOST, hostOf, siteHost } from "$lib/community/site";
+	import { session } from "$lib/community/session.svelte";
+	const site = siteHost();
+	const collab = $derived(hostOf(session.collabUrl));
 </script>
 
 <svelte:head>
@@ -11,9 +15,9 @@
 	<h1>Privacy notice</h1>
 	<p class="c-muted">The German version of this notice is the legally binding one.</p>
 	<p>
-		This notice supplements the <a href="https://example.com/impressum/" target="_blank" rel="noopener">privacy policy in the legal notice of example.com</a>,
+		This notice supplements the <a href={IMPRINT_URL} target="_blank" rel="noopener">privacy policy in the legal notice of {OPERATOR_HOST}</a>,
 		where you also find the controller and your rights (access, rectification, erasure, restriction, objection, data portability, complaint to a supervisory authority).
-		It applies to satisfactory.example.com.
+		It applies to {site}.
 	</p>
 
 	<h2>Editor without an account</h2>
@@ -60,7 +64,7 @@
 
 	<h2>Multi-user collaboration</h2>
 	<p>
-		Shared sessions run on our own server (collab.example.com) and are only available to logged-in users. For a session we process the
+		Shared sessions run on our own server{collab ? ` (${collab})` : ""} and are only available to logged-in users. For a session we process the
 		workspace data of the room, your username, a random session ID and your cursor position, which the other participants see live.
 		The room state is stored so that participants can rejoin; inactive rooms can be deleted after some time. The room ID works like a
 		password: anyone logged in who has it (e.g. via an invite link) can join the room. We also store who created a room, which of their
@@ -71,7 +75,7 @@
 	<h2>Server logs and abuse protection</h2>
 	<p>
 		When you visit the site, the web server processes technically necessary data (including IP address, time, requested address, browser identifier)
-		in server logs, see the privacy policy of example.com. To prevent abuse (e.g. too many login attempts) we briefly store the IP address
+		in server logs, see the privacy policy of {OPERATOR_HOST}. To prevent abuse (e.g. too many login attempts) we briefly store the IP address
 		for logins, registrations and similar actions and delete it after 24 hours at the latest (Art. 6(1)(f) GDPR).
 	</p>
 
@@ -146,9 +150,9 @@
 <article class="text">
 	<h1>Datenschutzhinweise</h1>
 	<p>
-		Diese Hinweise ergänzen die <a href="https://example.com/impressum/" target="_blank" rel="noopener">Datenschutzerklärung im Impressum von example.com</a>,
+		Diese Hinweise ergänzen die <a href={IMPRINT_URL} target="_blank" rel="noopener">Datenschutzerklärung im Impressum von {OPERATOR_HOST}</a>,
 		dort findest du auch den Verantwortlichen und deine Rechte (Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch, Datenübertragbarkeit, Beschwerde bei einer Aufsichtsbehörde).
-		Sie gelten für satisfactory.example.com.
+		Sie gelten für {site}.
 	</p>
 
 	<h2>Editor ohne Konto</h2>
@@ -196,7 +200,7 @@
 
 	<h2>Gemeinsam bearbeiten (Multi-User)</h2>
 	<p>
-		Gemeinsame Sitzungen laufen über unseren eigenen Server (collab.example.com) und stehen nur angemeldeten Nutzern zur Verfügung. Dabei
+		Gemeinsame Sitzungen laufen über unseren eigenen Server{collab ? ` (${collab})` : ""} und stehen nur angemeldeten Nutzern zur Verfügung. Dabei
 		verarbeiten wir die Arbeitsbereich-Daten des Raums, deinen Benutzernamen, eine zufällige Sitzungskennung und deine Mausposition, die die
 		anderen Teilnehmer live sehen. Der Raumzustand wird gespeichert, damit Teilnehmer wieder beitreten können; inaktive Räume können nach
 		einiger Zeit gelöscht werden. Die Raum-ID wirkt wie ein Passwort: Wer sie hat (z. B. über einen Einladungslink) und angemeldet ist, kann beitreten.
@@ -208,7 +212,7 @@
 	<h2>Server-Logs und Schutz vor Missbrauch</h2>
 	<p>
 		Beim Aufruf der Seite verarbeitet der Webserver technisch notwendige Daten (u. a. IP-Adresse, Zeitpunkt, abgerufene Adresse, Browser-Kennung)
-		in Server-Logs, siehe Datenschutzerklärung von example.com. Zum Schutz vor Missbrauch (z. B. zu viele Anmeldeversuche) speichern wir die IP-Adresse
+		in Server-Logs, siehe Datenschutzerklärung von {OPERATOR_HOST}. Zum Schutz vor Missbrauch (z. B. zu viele Anmeldeversuche) speichern wir die IP-Adresse
 		bei Anmeldung, Registrierung und ähnlichen Aktionen kurzzeitig und löschen sie spätestens nach 24 Stunden (Art. 6 Abs. 1 lit. f DSGVO).
 	</p>
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	// example.com: push notifications on this device (browser or installed app). Which kinds come as push is set per
+	// community: push notifications on this device (browser or installed app). Which kinds come as push is set per
 	// kind in NotifySettings (column "Push").
 	import { onMount } from "svelte";
 	import { api } from "./api";

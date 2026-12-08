@@ -5,6 +5,7 @@
 //  - drawPage: the same drawing for the read-only viewer (/ansehen/<id>)
 import { satisfactoryDatabase } from "$lib/satisfactoryDatabase";
 import { clockPercent, consumptionFactor, machineCount } from "./clock";
+import { siteHost } from "./site";
 import { resourceJointNodeRadius, splitterMergerNodeRadius, productionNodeIconSize } from "$lib/datamodel/constants";
 import type { FactoryStats, ProductRef } from "./api";
 import { buildingName, partName, recipeName } from "./gameNames";
@@ -486,7 +487,7 @@ export async function renderThumbnail(appJson: Json, title: string): Promise<str
 	ctx.fillText(text, 40, THUMB_HEIGHT - 52);
 	ctx.font = '500 24px "Funnel Sans", sans-serif';
 	ctx.fillStyle = "#999999";
-	const site = "satisfactory.example.com";
+	const site = siteHost();
 	ctx.fillText(site, THUMB_WIDTH - 40 - ctx.measureText(site).width, THUMB_HEIGHT - 50);
 
 	return canvas.toDataURL("image/jpeg", 0.82);

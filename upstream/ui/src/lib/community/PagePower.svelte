@@ -1,5 +1,5 @@
 <script lang="ts">
-	// example.com: power of the whole page (bottom left of the editor) – consumption, production, power from pages used
+	// community: power of the whole page (bottom left of the editor) – consumption, production, power from pages used
 	// as factories, power this page exports through its "Strom-Ausgang" nodes, and the generators missing on a deficit.
 	import type { GraphPage } from "$lib/datamodel/GraphPage.svelte";
 	import { satisfactoryDatabase as db } from "$lib/satisfactoryDatabase";

@@ -12,9 +12,9 @@
 	interface RecipeEntry {
 		key: string;
 		label: string;
-		/** example.com: English name too, so the search finds both */
+		/** community: English name too, so the search finds both */
 		alt?: string;
-		/** example.com: named power outputs of a factory page */
+		/** community: named power outputs of a factory page */
 		power?: { name: string; mw: number }[];
 		icon: IconName | IconComponent;
 		iconSmall?: string;
@@ -258,7 +258,7 @@
 					inputs.push({itemClass: node.properties.details.partClassName, amountPerMinute: node.properties.multiplier});
 				}
 			}
-			// example.com: named power outputs of the page (a power plant page may have no item outputs at all)
+			// community: named power outputs of the page (a power plant page may have no item outputs at all)
 			const power = pagePower(page, new Set([currentPageId])).exports.filter((e) => e.mw > 0);
 			if (inputs.length === 0 && outputs.length === 0 && power.length === 0) {
 				continue;
@@ -653,7 +653,7 @@
 			align-items: center;
 			font-size: 13px;
 			word-break: break-word;
-			/* example.com: long German names get soft hyphens (softHyphens), shown as "-" where they break */
+			/* community: long German names get soft hyphens (softHyphens), shown as "-" where they break */
 			hyphens: manual;
 			padding: 4px;
 			overflow: hidden;
@@ -704,7 +704,7 @@
 			}
 		}
 	}
-	/* example.com: grey game power stencil -> power yellow */
+	/* community: grey game power stencil -> power yellow */
 	.power-icon {
 		display: flex;
 		justify-content: center;

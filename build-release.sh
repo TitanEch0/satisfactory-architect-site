@@ -1,11 +1,17 @@
 #!/bin/bash
-# Builds the release for satisfactory.example.com:
+# Builds the release of the site:
 #   release/public  = Svelte build (upstream/ui) + backend/public (.htaccess, api/index.php)
 #   release/app     = backend/app (PHP, outside the web root)
 #   release.zip     = both, uploaded to <root>/deploy/release.zip and unpacked by tools/deploy-runner.php
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(pwd)"
+
+# the operator's legal notice is not part of the code: upstream/ui/.env (see upstream/ui/.env.example)
+if ! grep -qE '^VITE_IMPRINT_URL=.+' upstream/ui/.env 2>/dev/null; then
+    echo "upstream/ui/.env with VITE_IMPRINT_URL is missing (copy upstream/ui/.env.example)" >&2
+    exit 1
+fi
 
 (cd upstream/ui && npm run build)
 

@@ -1,4 +1,4 @@
-// example.com: clock speed of machines (1–250 %, 100 % = normal, above 100 % needs power shards in the game).
+// community: clock speed of machines (1–250 %, 100 % = normal, above 100 % needs power shards in the game).
 // The node's `multiplier` stays the throughput factor the editor computes every item rate with (= machines × clock), so
 // item flows and old saves are unchanged. The clock only decides how many machines that factor stands for and how much
 // power they draw: power use per machine grows with clock^log2(2.5) (game version 1.0); generators scale linearly.

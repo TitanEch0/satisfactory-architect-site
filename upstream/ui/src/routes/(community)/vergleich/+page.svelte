@@ -1,5 +1,5 @@
 <script lang="ts">
-	// example.com: two factories side by side – products, raw resources, power, size, alternate recipes.
+	// community: two factories side by side – products, raw resources, power, size, alternate recipes.
 	import { page } from "$app/state";
 	import { goto } from "$app/navigation";
 	import { api, type FactoryMeta } from "$lib/community/api";

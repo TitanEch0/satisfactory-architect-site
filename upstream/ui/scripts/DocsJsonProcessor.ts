@@ -330,7 +330,7 @@ async function main() {
 				powerConsumption: 0,
 				powerProduction: 0,
 			};
-			// example.com: the buildable's own name wins – some build recipes are named wrongly in the game data
+			// community: the buildable's own name wins – some build recipes are named wrongly in the game data
 			// (Recipe_SmelterMk1_C is called "Foundry")
 			if ((!building.displayName || classDef["ClassName"] === className) && classDef["mDisplayName"]) {
 				building.displayName = classDef["mDisplayName"];
@@ -382,7 +382,7 @@ async function main() {
 		categories[categoryKey] = category?.displayName || categoryKey;
 	}
 	categories["Categories/ExtractableResources"] = "Extractable Resources";
-	categories["Categories/RawMaterials"] = "Raw Materials"; // example.com: category of the ores (parts only)
+	categories["Categories/RawMaterials"] = "Raw Materials"; // community: category of the ores (parts only)
 	
 	const icons = new Map<string, SFIcon>();
 	// icons

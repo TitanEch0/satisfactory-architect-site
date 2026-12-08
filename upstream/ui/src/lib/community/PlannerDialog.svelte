@@ -1,5 +1,5 @@
 <script lang="ts">
-	// example.com: "Produktionskette planen" – target item and rate in, machines/raw resources out, then a new page.
+	// community: "Produktionskette planen" – target item and rate in, machines/raw resources out, then a new page.
 	import type { AppState } from "$lib/datamodel/AppState.svelte";
 	import { satisfactoryDatabase as db } from "$lib/satisfactoryDatabase";
 	import SfIconView from "$lib/components/SFIconView.svelte";

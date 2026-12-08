@@ -1,5 +1,5 @@
 <script lang="ts">
-	// example.com: "Vorlage einfügen" – the standard portfolio built into the site (production chains and power plants for
+	// community: "Vorlage einfügen" – the standard portfolio built into the site (production chains and power plants for
 	// an easy start, rate adjustable) and the factories the team marked as templates. Inserted as new pages of the
 	// workspace; an empty page that is open gets replaced.
 	import type { AppState } from "$lib/datamodel/AppState.svelte";

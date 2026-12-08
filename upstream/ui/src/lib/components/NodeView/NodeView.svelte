@@ -137,7 +137,7 @@
 				onClick: node.updateExternalFactoryJoints.bind(node),
 			});
 		}
-		// example.com: generators feed a named power output (one output per grid)
+		// community: generators feed a named power output (one output per grid)
 		if (isGenerator(node)) {
 			const targets = isSelected && selectedCount > 1
 				? [...page.selectedNodes].map((id) => page.nodes.get(id)).filter((n): n is GraphNode => isGenerator(n))
@@ -166,7 +166,7 @@
 				});
 			}
 		}
-		// example.com: clock speed – whole machines (same throughput, lower clock) or back to 100 %
+		// community: clock speed – whole machines (same throughput, lower clock) or back to 100 %
 		if (supportsClock(node.properties)) {
 			const machines = (isSelected && selectedCount > 1
 				? [...page.selectedNodes].map((id) => page.nodes.get(id)).filter((n): n is GraphNode => !!n && supportsClock(n.properties))
@@ -187,7 +187,7 @@
 				});
 			}
 		}
-		// example.com: buildings take their power from a generator or a power output of a used factory
+		// community: buildings take their power from a generator or a power output of a used factory
 		if (isConsumer(node)) {
 			const targets = isSelected && selectedCount > 1
 				? [...page.selectedNodes].map((id) => page.nodes.get(id)).filter((n): n is GraphNode => isConsumer(n))

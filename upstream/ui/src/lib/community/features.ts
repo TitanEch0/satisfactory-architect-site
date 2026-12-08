@@ -1,5 +1,6 @@
 /**
- * Default server for the multi-user collaboration (Node.js port of upstream/server, see satisfactory/collab).
- * The menu entry only shows when the site's API reports collaboration as set up (/api/me → collab_url).
+ * Multi-user collaboration runs on our own server (Node.js port of upstream/server, repo satisfactory-architect-collab).
+ * Its address comes from the site's API (/api/me → collab_url, set in the server's config); the menu entry only shows
+ * when collaboration is set up there.
  */
-export const defaultCollabServerUrl = "wss://collab.example.com";
+export {};

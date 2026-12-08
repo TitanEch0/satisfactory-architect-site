@@ -1,5 +1,5 @@
 <script lang="ts">
-	// example.com: on an empty page – start with a standard template or the planner (easy start for new players).
+	// community: on an empty page – start with a standard template or the planner (easy start for new players).
 	import type { AppState } from "$lib/datamodel/AppState.svelte";
 	import { SvelteSet } from "svelte/reactivity";
 	import { editorUi } from "./editorUi.svelte";

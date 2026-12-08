@@ -1,6 +1,6 @@
 <?php
 /*
- * One-shot deploy for satisfactory.example.com (the subscription has no shell access).
+ * One-shot deploy of the site (the subscription has no shell access).
  *
  *   1. upload release.zip to <root>/deploy/release.zip
  *   2. upload this file as <root>/public/_deploy-<random>.php with __TOKEN__ and __SHA256__ replaced

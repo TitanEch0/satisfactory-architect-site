@@ -1,4 +1,4 @@
-// Access to our collaboration server (collab.example.com, see satisfactory/collab): only logged-in users get a token.
+// Access to our collaboration server (repo satisfactory-architect-collab; address from /api/me → collab_url): only logged-in users get a token.
 // The token travels as a WebSocket subprotocol ("auth.<token>"), so it never shows up in URLs or access logs.
 import { api } from "./api";
 import { session } from "./session.svelte";

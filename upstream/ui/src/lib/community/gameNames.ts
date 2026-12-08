@@ -1,4 +1,4 @@
-// example.com: names of items, buildings and recipes in the visitor's language.
+// community: names of items, buildings and recipes in the visitor's language.
 // The editor's database (satisfactoryDatabase.ts) and the stats stored on the server stay English; only what is shown is translated.
 // German names come from the game itself (scripts/GameNamesDe.ts → gameNamesDe.ts). A language change reloads the page.
 import { i18n } from "./i18n.svelte";

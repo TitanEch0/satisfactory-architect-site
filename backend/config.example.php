@@ -1,5 +1,5 @@
 <?php
-// Site configuration for satisfactory.example.com. Copied to ../config.php on the first deploy and never overwritten.
+// Site configuration. Copied to ../config.php on the first deploy and never overwritten.
 return [
     'site_url' => 'https://satisfactory.example.com',
     'site_name' => 'Satisfactory Architect',

@@ -54,15 +54,15 @@ export interface GraphNodeProductionProperties {
 	resourceJoints: ResourceJointInfo[];
 	customColor?: string;
 	/**
-	 * example.com: clock speed in percent (1–250, default 100) of recipe, extraction and power nodes. `multiplier` stays
+	 * community: clock speed in percent (1–250, default 100) of recipe, extraction and power nodes. `multiplier` stays
 	 * the throughput factor; machines = multiplier / (clockSpeed / 100).
 	 */
 	clockSpeed?: number;
-	/** example.com: where a power consuming building takes its power from (null = not connected) */
+	/** community: where a power consuming building takes its power from (null = not connected) */
 	powerSource?: PowerSourceRef | null;
 }
 /**
- * example.com: a power source on the same page – a generator node, or a factory-reference node together with the id of
+ * community: a power source on the same page – a generator node, or a factory-reference node together with the id of
  * the power output (in the used page) it offers.
  */
 export interface PowerSourceRef {
@@ -90,7 +90,7 @@ export interface GraphNodeTextNoteProperties {
 	content: string;
 }
 /**
- * example.com: named power output of a page – the power of the generator nodes listed in `sources` (not the whole page,
+ * community: named power output of a page – the power of the generator nodes listed in `sources` (not the whole page,
  * a page can have several separate grids). Shown where the page is used as a factory.
  */
 export interface GraphNodePowerOutputProperties {
@@ -351,13 +351,13 @@ export class GraphNode<T extends GraphNodeProperties = GraphNodeProperties> impl
 			this.children.add(newId);
 		}
 		if (this.properties.type === "power-output") {
-			// example.com: keep the link to generators that were copied/imported too, drop the others
+			// community: keep the link to generators that were copied/imported too, drop the others
 			this.properties.sources = (this.properties.sources ?? [])
 				.filter((id) => mapper.hasOldId(id))
 				.map((id) => mapper.mapId(id));
 		}
 		if (this.properties.type === "production") {
-			// example.com: keep the power link only when its source was copied/imported too
+			// community: keep the power link only when its source was copied/imported too
 			const src = this.properties.powerSource;
 			if (src) {
 				this.properties.powerSource = mapper.hasOldId(src.node)

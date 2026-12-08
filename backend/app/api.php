@@ -31,7 +31,7 @@ function validate_factory_data(mixed $data): array
             $nodes++;
             $p = $node['properties'] ?? null;
             if (is_array($p) && ($p['type'] ?? '') === 'production' && in_array($p['details']['type'] ?? '', ['recipe', 'extraction', 'power-production'], true)) {
-                // machines = multiplier / clock speed (example.com: the multiplier is the throughput factor)
+                // machines = multiplier / clock speed (community: the multiplier is the throughput factor)
                 $clock = (float) ($p['clockSpeed'] ?? 100);
                 $clock = $clock > 0 ? min(250.0, max(1.0, $clock)) : 100.0;
                 $buildings += max(0, (float) ($p['multiplier'] ?? 1)) / ($clock / 100);
