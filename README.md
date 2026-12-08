@@ -1,13 +1,16 @@
 # satisfactory.example.com
 
-Self-hosted [Satisfactory Architect](https://github.com/ArthurHeitmann/satisfactory-architect) (upstream commit `c008042`, branch `jfab` in `upstream/`)
-plus community features: accounts, factories saved in the profile, sharing with map/mods (mods from ficsit.app), public lists and profiles, admin moderation.
+Self-hosted [Satisfactory Architect](https://github.com/ArthurHeitmann/satisfactory-architect) plus community features:
+accounts, factories saved in the profile, sharing (private / by link / public) with map and mods (from ficsit.app), ratings,
+preview images and link previews, roles for admins/moderators, German/English, multi-user collaboration.
+
+The collaboration server lives in its own repo: **satisfactory-architect-collab** (Node.js port of the upstream server).
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `upstream/` | Clone of the upstream repo. Our changes are on branch `jfab` (not committed yet): `ui/src/lib/community/*`, `ui/src/routes/(community)/*`, small hooks in `PropertiesToolbar.svelte`, `PagesBar.svelte`, `AppStateInitializedView.svelte`, `app.html`, `static/community.css`, `static/fonts/*` |
+| `upstream/` | The upstream repo as a **git subtree** (history included, base `c008042`). Our changes: `ui/src/lib/community/*`, `ui/src/routes/(community)/*`, `ui/scripts/check-i18n.mjs`, `ui/static/community.css`, `ui/static/fonts/*` and small hooks in `PropertiesToolbar.svelte`, `PagesBar.svelte`, `AppStateInitializedView.svelte`, `ServerConnection.svelte.ts`, `ConnectionOverlay.svelte`, `ReconnectOverlay.svelte`, `app.html` |
 | `backend/app/` | PHP 8.3 + SQLite API (`bootstrap.php` = config/db/auth/schema, `api.php` = routes + handlers) |
 | `backend/public/` | `.htaccess` (API routing, SPA fallback, headers) and `api/index.php` |
 | `backend/config.example.php` | Template for the server's `config.php` |
@@ -32,7 +35,6 @@ and only apply with a confirmed e-mail. Seeded roles: Administrator, Moderator.
 Factory visibility: `private`, `link` (anyone with the URL, not listed), `public` (listed, can be rated 1–5 stars by other confirmed users).
 Mail: Plesk refuses sendmail for PHP scripts on this server ("Linux Sendmail für PHP-Skripte" is off), so the site sends
 through the mailbox noreply@example.com via SMTP (localhost:587, STARTTLS). The password lives only in the server's `config.php` (`smtp_password`).
-Multi-user collaboration (upstream Deno server) is not hosted; the menu entry is hidden (`ui/src/lib/community/features.ts`).
 
 ## Languages (DE/EN)
 
@@ -45,25 +47,16 @@ additions are German.
 - Backend: `backend/app/i18n.php` – `t()` translates the German messages via `I18N_EN`, maps and permission labels are bilingual.
   The site sends `X-Lang`; without it `Accept-Language` decides. E-mails go out in the language of the request.
 
-## Multi-user collaboration (collab/)
+## Multi-user collaboration
 
-The upstream Deno collaboration server, run on Node 24 (`collab/src/main.ts` swaps the Deno parts: http+ws, node:sqlite,
-node:zlib zstd, env config). Bundle: `cd collab && npm install && node build.mjs` -> `collab/dist/` (app.mjs, keepalive.sh, htaccess).
+Server: separate repo **satisfactory-architect-collab**, running on `collab.example.com` (details and deploy there).
+Site side:
 
-- Host: `collab.example.com` (Plesk domain 54, DNS A record at Cloudflare). Plesk's Node.js Toolkit (Passenger) cannot be used:
-  Passenger under Apache breaks WebSockets. Instead the app runs as a plain process on 127.0.0.1:38471 and Apache forwards
-  HTTP + WebSockets via `public/.htaccess` (mod_proxy_wstunnel).
-- Server files: `app/app.mjs`, `config.env` (0600: COLLAB_SECRET, ALLOWED_ORIGINS, DATABASE_PATH, PORT), `data/rooms.sqlite`,
-  `logs/app.log`, `run/app.pid`, `keepalive.sh` (starts the process when it is not running).
-- Access: only logged-in users. The site's `GET /api/collab/token` signs `{u, n, exp}` (12 h) with HMAC-SHA256; the browser sends
-  it as WebSocket subprotocol `auth.<token>`, the server checks it plus the Origin. The site's secret is in
-  `config.collab.php` (0600, next to config.php) – the same value as COLLAB_SECRET.
-- The upstream welcome message lists every room id; main.ts turns that off (room id = invite secret).
-- Deploy: upload `dist/app.mjs` to `app/app.mjs`; the running server notices the new file within 20 s and exits, keepalive.sh starts
-  the new version (needs the scheduled task, see below).
-- Keepalive: Plesk scheduled task #151 (subscription example.com, type "PHP script", PHP 8.3.37, every minute): `collab.example.com/keepalive.php`,
-  which runs keepalive.sh. "Run a command" tasks are chrooted (no Node, no absolute paths), so a PHP task is used. Recovery takes up to ~1 min.
-- Client: menu "Gemeinsam bearbeiten (Multi-User)" when `/api/me` returns `collab_url`; invite links `/?room=<id>`.
+- `GET /api/collab/token` (logged-in users) signs `{u, n, exp}` (12 h) with HMAC-SHA256. The secret is in the server's
+  `config.collab.php` (0600, next to config.php, never in the release). It has the same value as `COLLAB_SECRET` of the collaboration server.
+- `/api/me` returns `collab_url` when collaboration is set up. Only then does the editor menu show "Gemeinsam bearbeiten (Multi-User)".
+- The browser sends the token as WebSocket subprotocol `auth.<token>` (`ui/src/lib/community/collab.svelte.ts`).
+- Invite links: `/?room=<id>`.
 
 ## Previews, products, link previews
 
@@ -87,5 +80,10 @@ node:zlib zstd, env config). Bundle: `cd collab && npm install && node build.mjs
 
 ## Updating from upstream
 
-`cd upstream && git fetch --unshallow origin master && git merge origin/master` on branch `jfab`, then rebuild.
+```
+git subtree pull --prefix upstream https://github.com/ArthurHeitmann/satisfactory-architect.git master
+```
+
+Then `cd upstream/ui && npm install && npm run check-i18n && npm run check`, rebuild and test.
 The editor files we touched are small hooks; conflicts should be limited to those.
+After upstream server changes, also update the submodule in the collab repo.
