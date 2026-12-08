@@ -96,6 +96,10 @@
 		<li class:now={challenge.phase === "voting"}>{t("Abstimmen")}: {t("bis {date}", { date: formatDate(challenge.vote_until, true) })}</li>
 	</ol>
 	{#if challenge.description}<div class="c-card c-pre desc">{challenge.description}</div>{/if}
+	<div class="c-card how">
+		<strong>{t("So läuft's")}</strong>
+		<p>{t("Reiche eine eigene, öffentliche Factory ein – eine pro Person, bis zum Ende der Einreichung austauschbar. Danach stimmt die Community ab; die Factory mit den meisten Stimmen gewinnt und wird „Factory der Woche“.")}</p>
+	</div>
 	{#if notice}<div class="c-success">{notice}</div>{/if}
 	{#if error}<div class="c-error">{error}</div>{/if}
 
@@ -172,7 +176,12 @@
 			font-weight: 600;
 		}
 	}
+	.how p {
+		margin: 4px 0 0;
+		line-height: 1.5;
+	}
 	.desc,
+	.how,
 	.action,
 	.winner {
 		margin-bottom: 14px;

@@ -151,7 +151,7 @@ export interface Notification {
 	type: NotificationType;
 	actor: string | null;
 	factory: { id: string; title: string } | null;
-	data: { stars?: number; excerpt?: string; comment_id?: number; room_id?: string; factory_title?: string | null; expires_at?: number; note?: string; challenge?: string; challenge_id?: number; won?: boolean };
+	data: { stars?: number; excerpt?: string; comment_id?: number; room_id?: string; factory_title?: string | null; expires_at?: number; note?: string; challenge?: string; challenge_en?: string; challenge_id?: number; won?: boolean };
 	created_at: number;
 	read: boolean;
 }
@@ -184,11 +184,20 @@ export interface Challenge {
 	entries: number;
 	winner: { id: string; title: string; author: string } | null;
 	can_manage: boolean;
+	/** both languages, only for people who manage challenges */
+	title_de?: string;
+	title_en?: string;
+	description_de?: string;
+	description_en?: string;
 }
 
 export interface ChallengeInput {
+	/** German */
 	title: string;
+	title_en: string;
+	/** German */
 	description: string;
+	description_en: string;
 	starts_at: number;
 	submit_until: number;
 	vote_until: number;

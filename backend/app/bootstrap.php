@@ -425,6 +425,11 @@ function migrate(PDO $pdo): void
             );
             ALTER TABLE reports ADD COLUMN category TEXT NOT NULL DEFAULT 'other';
         SQL,
+        // challenges in German and English (title/description = German)
+        10 => <<<SQL
+            ALTER TABLE challenges ADD COLUMN title_en TEXT NOT NULL DEFAULT '';
+            ALTER TABLE challenges ADD COLUMN description_en TEXT NOT NULL DEFAULT '';
+        SQL,
     ];
     foreach ($steps as $v => $sql) {
         if ($version < $v) {

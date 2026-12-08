@@ -101,9 +101,10 @@ function notification_text(array $n, string $lang): string
         'update' => ($en ? "$actor updated \"$title\"" : "$actor hat „{$title}“ aktualisiert") . (!empty($data['note']) ? ': ' . $data['note'] : ''),
         'reply' => $en ? "$actor replied to your comment on \"$title\"" : "$actor hat auf deinen Kommentar zu „{$title}“ geantwortet",
         'mention' => $en ? "$actor mentioned you on \"$title\"" : "$actor hat dich bei „{$title}“ erwähnt",
-        'challenge' => !empty($data['won'])
+        'challenge' => (fn ($data) => !empty($data['won'])
             ? ($en ? "Your factory \"$title\" won the challenge \"" . ($data['challenge'] ?? '') . '"' : "Deine Factory „{$title}“ hat die Challenge „" . ($data['challenge'] ?? '') . '“ gewonnen')
-            : ($en ? 'The challenge "' . ($data['challenge'] ?? '') . "\" was decided: \"$title\" won" : 'Die Challenge „' . ($data['challenge'] ?? '') . "“ ist entschieden: „{$title}“ hat gewonnen"),
+            : ($en ? 'The challenge "' . ($data['challenge'] ?? '') . "\" was decided: \"$title\" won" : 'Die Challenge „' . ($data['challenge'] ?? '') . "“ ist entschieden: „{$title}“ hat gewonnen"))(
+                $en && !empty($data['challenge_en']) ? ['challenge' => $data['challenge_en']] + $data : $data),
         default => $n['type'],
     };
 }

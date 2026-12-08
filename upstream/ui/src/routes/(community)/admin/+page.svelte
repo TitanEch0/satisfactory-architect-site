@@ -109,16 +109,16 @@
 	});
 	function newChallenge() {
 		const now = Math.floor(Date.now() / 1000);
-		challengeDraft = { id: null, title: "", description: "", starts_at: now, submit_until: now + 7 * 86400, vote_until: now + 10 * 86400,
+		challengeDraft = { id: null, title: "", title_en: "", description: "", description_en: "", starts_at: now, submit_until: now + 7 * 86400, vote_until: now + 10 * 86400,
 			startsLocal: toLocal(now), submitLocal: toLocal(now + 7 * 86400), voteLocal: toLocal(now + 10 * 86400) };
 	}
 	function editChallenge(c: Challenge) {
-		challengeDraft = { id: c.id, title: c.title, description: c.description, starts_at: c.starts_at, submit_until: c.submit_until, vote_until: c.vote_until,
+		challengeDraft = { id: c.id, title: c.title_de ?? c.title, title_en: c.title_en ?? "", description: c.description_de ?? c.description, description_en: c.description_en ?? "", starts_at: c.starts_at, submit_until: c.submit_until, vote_until: c.vote_until,
 			startsLocal: toLocal(c.starts_at), submitLocal: toLocal(c.submit_until), voteLocal: toLocal(c.vote_until) };
 	}
 	const saveChallenge = () => guarded(async () => {
 		if (!challengeDraft) return;
-		const input: ChallengeInput = { title: challengeDraft.title.trim(), description: challengeDraft.description,
+		const input: ChallengeInput = { title: challengeDraft.title.trim(), title_en: challengeDraft.title_en.trim(), description: challengeDraft.description, description_en: challengeDraft.description_en,
 			starts_at: fromLocal(challengeDraft.startsLocal), submit_until: fromLocal(challengeDraft.submitLocal), vote_until: fromLocal(challengeDraft.voteLocal) };
 		if (challengeDraft.id === null) await api.admin.createChallenge(input);
 		else await api.admin.updateChallenge(challengeDraft.id, input);
@@ -708,8 +708,14 @@
 			<form class="c-modal" onsubmit={(e) => { e.preventDefault(); saveChallenge(); }}>
 				<h2>{challengeDraft.id === null ? t("Neue Challenge") : t("Challenge bearbeiten")}</h2>
 				{#if error}<div class="c-error">{error}</div>{/if}
-				<label class="c-field"><span>{t("Titel")}</span><input type="text" required maxlength="120" bind:value={challengeDraft.title} placeholder={t("z. B. Kompakteste Fabrik für 10 Schwere Modulrahmen/min")} /></label>
-				<label class="c-field"><span>{t("Aufgabe und Regeln")}</span><textarea maxlength="5000" bind:value={challengeDraft.description}></textarea></label>
+				<p class="c-hint">{t("Titel und Aufgabe auf Deutsch und Englisch – angezeigt wird jeweils die Sprache, die der Besucher gewählt hat.")}</p>
+				<div class="lang-pair">
+					<label class="c-field"><span>{t("Titel (Deutsch)")}</span><input type="text" required maxlength="120" bind:value={challengeDraft.title} placeholder="z. B. Kompakteste Fabrik für 10 Schwere Modulrahmen/min" /></label>
+					<label class="c-field"><span>{t("Titel (Englisch)")}</span><input type="text" required maxlength="120" bind:value={challengeDraft.title_en} placeholder="e.g. Most compact factory for 10 Heavy Modular Frames/min" /></label>
+					<label class="c-field"><span>{t("Aufgabe (Deutsch)")}</span><textarea required maxlength="5000" bind:value={challengeDraft.description}></textarea></label>
+					<label class="c-field"><span>{t("Aufgabe (Englisch)")}</span><textarea required maxlength="5000" bind:value={challengeDraft.description_en}></textarea></label>
+				</div>
+				<p class="c-hint">{t("Den Ablauf (Einreichen, Abstimmen, Gewinner) zeigt die Challenge-Seite automatisch an – hier nur die Aufgabe beschreiben.")}</p>
 				<label class="c-field"><span>{t("Start")}</span><input type="datetime-local" required bind:value={challengeDraft.startsLocal} /></label>
 				<label class="c-field"><span>{t("Einreichen bis")}</span><input type="datetime-local" required bind:value={challengeDraft.submitLocal} /></label>
 				<label class="c-field"><span>{t("Abstimmen bis")}</span><input type="datetime-local" required bind:value={challengeDraft.voteLocal} /></label>
@@ -787,6 +793,17 @@
 		}
 		h2 {
 			margin: 0 0 14px;
+		}
+	}
+	.lang-pair {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0 12px;
+		@media (max-width: 640px) {
+			grid-template-columns: 1fr;
+		}
+		textarea {
+			min-height: 140px;
 		}
 	}
 	.stats-head {

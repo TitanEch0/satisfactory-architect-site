@@ -4,7 +4,7 @@
 	import { onMount } from "svelte";
 	import { api, formatDate, type Notification } from "$lib/community/api";
 	import { session } from "$lib/community/session.svelte";
-	import { t } from "$lib/community/i18n.svelte";
+	import { i18n, t } from "$lib/community/i18n.svelte";
 
 	let items: Notification[] = $state([]);
 	let loading = $state(true);
@@ -41,9 +41,12 @@
 			case "update": return t("{name} hat „{title}“ aktualisiert", { name: actor, title });
 			case "reply": return t("{name} hat auf deinen Kommentar zu „{title}“ geantwortet", { name: actor, title });
 			case "mention": return t("{name} hat dich bei „{title}“ erwähnt", { name: actor, title });
-			case "challenge": return n.data.won
-				? t("Deine Factory „{title}“ hat die Challenge „{challenge}“ gewonnen 🏆", { title, challenge: n.data.challenge ?? "" })
-				: t("Die Challenge „{challenge}“ ist entschieden: „{title}“ hat gewonnen", { title, challenge: n.data.challenge ?? "" });
+			case "challenge": {
+				const challenge = (i18n.lang === "en" ? n.data.challenge_en : null) ?? n.data.challenge ?? "";
+				return n.data.won
+					? t("Deine Factory „{title}“ hat die Challenge „{challenge}“ gewonnen 🏆", { title, challenge })
+					: t("Die Challenge „{challenge}“ ist entschieden: „{title}“ hat gewonnen", { title, challenge });
+			}
 			default: return n.type;
 		}
 	}

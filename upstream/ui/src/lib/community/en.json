@@ -648,7 +648,6 @@
 	"Antworten": "Reply",
 	"Antworten auf deine Kommentare": "Replies to your comments",
 	"Antwort… (@Name erwähnt jemanden)": "Reply… (@name mentions someone)",
-	"Aufgabe und Regeln": "Task and rules",
 	"Ausschalten": "Turn off",
 	"Austauschen": "Replace",
 	"Auswahl speichern": "Save selection",
@@ -746,7 +745,6 @@
 	"ansehen": "view",
 	"bis {date}": "until {date}",
 	"mit meinen {n} Alternativrezepten": "with my {n} alternate recipes",
-	"z. B. Kompakteste Fabrik für 10 Schwere Modulrahmen/min": "e.g. Most compact factory for 10 Heavy Modular Frames/min",
 	"{name} hat auf deinen Kommentar zu „{title}“ geantwortet": "{name} replied to your comment on \"{title}\"",
 	"{name} hat dich bei „{title}“ erwähnt": "{name} mentioned you on \"{title}\"",
 	"{n} Einreichungen": "{n} entries",
@@ -857,5 +855,13 @@
 	"Hauptnavigation": "Main navigation",
 	"Helles Design": "Light theme",
 	"Mein Profil": "My profile",
-	"Menü": "Menu"
+	"Menü": "Menu",
+	"Titel und Aufgabe auf Deutsch und Englisch – angezeigt wird jeweils die Sprache, die der Besucher gewählt hat.": "Title and task in German and English – visitors see the language they chose.",
+	"Titel (Deutsch)": "Title (German)",
+	"Titel (Englisch)": "Title (English)",
+	"Aufgabe (Deutsch)": "Task (German)",
+	"Aufgabe (Englisch)": "Task (English)",
+	"Den Ablauf (Einreichen, Abstimmen, Gewinner) zeigt die Challenge-Seite automatisch an – hier nur die Aufgabe beschreiben.": "The challenge page explains the procedure (entries, voting, winner) by itself – only describe the task here.",
+	"So läuft's": "How it works",
+	"Reiche eine eigene, öffentliche Factory ein – eine pro Person, bis zum Ende der Einreichung austauschbar. Danach stimmt die Community ab; die Factory mit den meisten Stimmen gewinnt und wird „Factory der Woche“.": "Enter one of your own public factories – one per person, replaceable until entries close. Then the community votes; the factory with the most votes wins and becomes \"Factory of the week\"."
 }

@@ -266,4 +266,8 @@ const I18N_EN = [
     'Dieses Steam-Konto ist schon mit einem Konto verknüpft.' => 'This Steam account is already linked to an account.',
     'Die Sichtbarkeit kann nur der Ersteller ändern.' => 'Only the creator can change the visibility.',
     'Änderungsnotiz' => 'Change note',
+    'Titel (Deutsch)' => 'Title (German)',
+    'Titel (Englisch)' => 'Title (English)',
+    'Beschreibung (Deutsch)' => 'Description (German)',
+    'Beschreibung (Englisch)' => 'Description (English)',
 ];

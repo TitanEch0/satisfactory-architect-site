@@ -176,10 +176,12 @@ function find_challenge(string $id): array
 function challenge_out(array $c, ?array $viewer): array
 {
     $winner = $c['winner_factory_id'] !== null ? row('SELECT f.public_id, f.title, u.username FROM factories f JOIN users u ON u.id = f.user_id WHERE f.id = ?', [$c['winner_factory_id']]) : null;
-    return [
+    $en = lang() === 'en';
+    $out = [
         'id' => (int) $c['id'],
-        'title' => $c['title'],
-        'description' => $c['description'],
+        // in the visitor's language (English falls back to German while it is missing)
+        'title' => $en && ($c['title_en'] ?? '') !== '' ? $c['title_en'] : $c['title'],
+        'description' => $en && ($c['description_en'] ?? '') !== '' ? $c['description_en'] : $c['description'],
         'starts_at' => (int) $c['starts_at'],
         'submit_until' => (int) $c['submit_until'],
         'vote_until' => (int) $c['vote_until'],
@@ -188,6 +190,11 @@ function challenge_out(array $c, ?array $viewer): array
         'winner' => $winner ? ['id' => $winner['public_id'], 'title' => $winner['title'], 'author' => $winner['username']] : null,
         'can_manage' => can($viewer, 'challenges.manage'),
     ];
+    if ($out['can_manage']) {
+        // both languages for the admin form
+        $out += ['title_de' => $c['title'], 'title_en' => $c['title_en'] ?? '', 'description_de' => $c['description'], 'description_en' => $c['description_en'] ?? ''];
+    }
+    return $out;
 }
 
 /** the challenge shown on the community start page: open for entries or votes */
@@ -292,11 +299,18 @@ function challenge_input(bool $partial): array
 {
     $b = body();
     $out = [];
+    // German and English are both required, so the page looks right in either language
     if (!$partial || array_key_exists('title', $b)) {
-        $out['title'] = str_in($b, 'title', 120, true, 'Titel');
+        $out['title'] = str_in($b, 'title', 120, true, 'Titel (Deutsch)');
+    }
+    if (!$partial || array_key_exists('title_en', $b)) {
+        $out['title_en'] = str_in($b, 'title_en', 120, true, 'Titel (Englisch)');
     }
     if (!$partial || array_key_exists('description', $b)) {
-        $out['description'] = str_in($b, 'description', 5000, false, 'Beschreibung');
+        $out['description'] = str_in($b, 'description', 5000, true, 'Beschreibung (Deutsch)');
+    }
+    if (!$partial || array_key_exists('description_en', $b)) {
+        $out['description_en'] = str_in($b, 'description_en', 5000, true, 'Beschreibung (Englisch)');
     }
     foreach (['starts_at', 'submit_until', 'vote_until'] as $k) {
         if (!$partial || array_key_exists($k, $b)) {
@@ -321,8 +335,8 @@ function h_admin_challenge_create(): never
     $admin = require_perm('challenges.manage');
     $in = challenge_input(false);
     check_challenge_times($in);
-    q('INSERT INTO challenges (title, description, starts_at, submit_until, vote_until, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [$in['title'], $in['description'], $in['starts_at'], $in['submit_until'], $in['vote_until'], $admin['id'], time()]);
+    q('INSERT INTO challenges (title, title_en, description, description_en, starts_at, submit_until, vote_until, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [$in['title'], $in['title_en'], $in['description'], $in['description_en'], $in['starts_at'], $in['submit_until'], $in['vote_until'], $admin['id'], time()]);
     $id = (int) db()->lastInsertId();
     admin_log($admin, 'challenge.create', $in['title']);
     json_out(['challenge' => challenge_out(find_challenge((string) $id), $admin)], 201);
@@ -366,9 +380,9 @@ function h_admin_challenge_close(string $id): never
     q('UPDATE challenges SET closed_at = ?, winner_factory_id = ? WHERE id = ?', [time(), $win['factory_id'] ?? null, $c['id']]);
     if ($win !== null) {
         q('UPDATE factories SET featured_at = ?, featured_by = ?, featured_note = ? WHERE id = ?',
-            [time(), $admin['id'], mb_substr('Gewinner der Challenge „' . $c['title'] . '“', 0, 300), $win['factory_id']]);
+            [time(), $admin['id'], mb_substr('🏁 „' . $c['title'] . '“' . (($c['title_en'] ?? '') !== '' && $c['title_en'] !== $c['title'] ? ' / “' . $c['title_en'] . '”' : ''), 0, 300), $win['factory_id']]);
         foreach (q('SELECT user_id, factory_id FROM challenge_entries WHERE challenge_id = ?', [$c['id']])->fetchAll() as $e) {
-            notify((int) $e['user_id'], 'challenge', null, (int) $win['factory_id'], ['challenge_id' => (int) $c['id'], 'challenge' => $c['title'], 'won' => (int) $e['user_id'] === (int) $win['user_id']]);
+            notify((int) $e['user_id'], 'challenge', null, (int) $win['factory_id'], ['challenge_id' => (int) $c['id'], 'challenge' => $c['title'], 'challenge_en' => ($c['title_en'] ?? '') ?: $c['title'], 'won' => (int) $e['user_id'] === (int) $win['user_id']]);
         }
     }
     admin_log($admin, 'challenge.close', $c['title'], $win ? 'Gewinner: ' . $win['title'] . ' (' . $win['votes'] . ' Stimmen)' : 'keine Einreichungen');
